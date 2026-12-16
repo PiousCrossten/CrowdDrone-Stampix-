@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# secrets
+.env
+
+# models, data and outputs
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+results/
+runs/
+uploads/
