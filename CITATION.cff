@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use STAMPIX, please cite it as below."
+title: "STAMPIX: An AI-Driven Drone System for Predictive Crowd Safety and Stampede Prevention"
+type: software
+authors:
+  - given-names: "C Innocent"
+    family-names: "Pious"
+    affiliation: "B.S. Abdur Rahman Crescent Institute of Science and Technology"
+repository-code: "https://github.com/PiousCrossten/stampix"
+license: MIT
+version: 1.0.0
+date-released: 2026-12-16
+keywords: [crowd safety, stampede prediction, UAV, drone, YOLOv8, ByteTrack, crowd density, Dijkstra]

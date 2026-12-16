@@ -1,0 +1,2715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STAMPIX | UAV Operations Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* All your existing CSS styles here */
+        :root {
+            /* Color palette as specified */
+            --bg-primary: #3d52a0;       /* Dark blue */
+            --bg-secondary: #7091e6;     /* Medium blue */
+            --bg-tertiary: #8697c4;      /* Light blue */
+            --bg-card: #adbbda;          /* Very light blue */
+            --bg-light: #ede8f5;         /* Pale purple */
+            --text-primary: #ffffff;     /* White text */
+            --text-secondary: #000000;   /* Very light blue text */
+            --accent: #7091e6;          /* Medium blue accent */
+            --glass-bg: rgba(125, 145, 230, 0.3);
+            --glass-border: rgba(173, 187, 218, 0.3);
+            --shadow: 0 8px 32px rgba(61, 82, 160, 0.2);
+            --alert-bg: rgba(255, 0, 0, 0.9);
+            --alert-border: rgba(125, 145, 230, 0.7);
+            --paramedic-color: #e63946;  /* Red color for paramedic button */
+            --sos-color: #ff3b30;       /* Red color for SOS button */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .header {
+            background-color: var(--bg-secondary);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            z-index: 10;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo img {
+            height: 24px;
+            width: 24px;
+        }
+
+        .logo h1 {
+            font-weight: 600;
+            font-size: 20px;
+            color: var(--text-primary);
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 15px;
+        }
+
+        .notification-badge {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .notification-badge i {
+            font-size: 20px;
+            color: var(--text-secondary);
+            transition: color 0.3s;
+        }
+
+        .notification-badge:hover i {
+            color: var(--text-primary);
+        }
+
+        .badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background-color: var(--bg-light);
+            color: var(--bg-primary);
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        /* SOS Button */
+        .sos-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: var(--sos-color);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(255, 59, 48, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 59, 48, 0);
+            }
+        }
+
+        .sos-btn:hover {
+            background-color: #d62828;
+            transform: scale(1.05);
+        }
+
+        /* Paramedic Button */
+        .paramedic-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: var(--paramedic-color);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .paramedic-btn:hover {
+            background-color: #d62828;
+            transform: scale(1.05);
+        }
+
+        /* SOS Alert Modal */
+        .sos-alert-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .sos-alert-modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .sos-alert-content {
+            background-color: var(--bg-secondary);
+            border-radius: 16px;
+            width: 600px;
+            max-width: 90%;
+            max-height: 80vh;
+            box-shadow: var(--shadow);
+            border: 2px solid var(--sos-color);
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sos-alert-modal.active .sos-alert-content {
+            transform: scale(1);
+        }
+
+        .sos-alert-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--sos-color);
+        }
+
+        .sos-alert-title {
+            font-size: 24px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+        }
+
+        .sos-alert-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.3s;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sos-alert-close:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+            transform: rotate(90deg);
+        }
+
+        .sos-alert-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .sos-alert-item {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .sos-alert-icon {
+            color: var(--sos-color);
+            font-size: 24px;
+            margin-top: 2px;
+        }
+
+        .sos-alert-content-inner {
+            flex: 1;
+        }
+
+        .sos-alert-type {
+            font-weight: 600;
+            font-size: 18px;
+            margin-bottom: 5px;
+            color: var(--sos-color);
+        }
+
+        .sos-alert-description {
+            font-size: 16px;
+            color: var(--text-primary);
+            line-height: 1.4;
+            margin-bottom: 10px;
+        }
+
+        .sos-alert-time {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .sos-alert-location {
+            font-size: 14px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .sos-alert-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .sos-alert-status.active {
+            background-color: rgba(255, 59, 48, 0.2);
+            color: var(--sos-color);
+        }
+
+        .sos-alert-status.resolved {
+            background-color: rgba(52, 199, 89, 0.2);
+            color: #34c759;
+        }
+
+        .sos-alert-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .sos-alert-action-btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .sos-alert-respond {
+            background-color: var(--sos-color);
+            color: white;
+        }
+
+        .sos-alert-respond:hover {
+            background-color: #d62828;
+        }
+
+        .sos-alert-resolve {
+            background-color: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .sos-alert-resolve:hover {
+            background-color: var(--bg-card);
+        }
+
+        .sos-alert-empty {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+
+        .sos-alert-empty i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            color: var(--bg-tertiary);
+        }
+
+        /* Paramedic Modal */
+        .paramedic-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 30000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .paramedic-modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .paramedic-modal-content {
+            background-color: var(--bg-secondary);
+            border-radius: 16px;
+            width: 400px;
+            max-width: 90%;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--glass-border);
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+            overflow: hidden;
+        }
+
+        .paramedic-modal.active .paramedic-modal-content {
+            transform: scale(1);
+        }
+
+        .paramedic-modal-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .paramedic-modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--paramedic-color);
+        }
+
+        .paramedic-modal-close {
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.3s;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .paramedic-modal-close:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            transform: rotate(90deg);
+        }
+
+        .paramedic-modal-body {
+            padding: 20px;
+        }
+
+        .paramedic-options {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .paramedic-option {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .paramedic-option:hover {
+            background-color: rgba(125, 145, 230, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .paramedic-option i {
+            font-size: 24px;
+            color: var(--bg-light);
+        }
+
+        .paramedic-option-content {
+            flex: 1;
+        }
+
+        .paramedic-option-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .paramedic-option-description {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .paramedic-option-arrow {
+            color: var(--bg-light);
+            font-size: 16px;
+        }
+
+        /* Alert Notification Box */
+        .alert-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 360px;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .alert-box {
+            background-color: var(--alert-bg);
+            border: 1px solid var(--alert-border);
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            animation: slideIn 0.5s ease-out;
+            transition: all 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .alert-icon {
+            color: #ffffff;
+            font-size: 20px;
+            margin-top: 2px;
+        }
+
+        .alert-content {
+            flex: 1;
+        }
+
+        .alert-title {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 5px;
+            color: #ffffff;
+        }
+
+        .alert-message {
+            font-size: 14px;
+            color: #ffffff;
+            line-height: 1.4;
+        }
+
+        .alert-close {
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 16px;
+            opacity: 0.7;
+            transition: opacity 0.3s;
+        }
+
+        .alert-close:hover {
+            opacity: 1;
+        }
+
+        /* Alert History Modal */
+        .alert-history-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 20000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .alert-history-modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .alert-history-content {
+            background-color: var(--bg-secondary);
+            border-radius: 16px;
+            width: 600px;
+            max-width: 90%;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--glass-border);
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+
+        .alert-history-modal.active .alert-history-content {
+            transform: scale(1);
+        }
+
+        .alert-history-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .alert-history-title {
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-history-close {
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .alert-history-close:hover {
+            transform: rotate(90deg);
+        }
+
+        .alert-history-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .alert-history-item {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .alert-history-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .alert-history-icon {
+            color: var(--bg-light);
+            font-size: 18px;
+            margin-top: 2px;
+        }
+
+        .alert-history-content-inner {
+            flex: 1;
+        }
+
+        .alert-history-title-inner {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 5px;
+            color: var(--text-primary);
+        }
+
+        .alert-history-message {
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        .alert-history-time {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 5px;
+            text-align: right;
+        }
+
+        /* Main Layout */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Telemetry Sidebar */
+        .telemetry-sidebar {
+            width: 220px;
+            background-color: var(--bg-secondary);
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: var(--shadow);
+            border-right: 1px solid var(--glass-border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .telemetry-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .telemetry-title i {
+            color: var(--bg-light);
+        }
+
+        .telemetry-items {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex: 1;
+        }
+
+        .telemetry-item {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+            border: 1px solid var(--glass-border);
+            flex-shrink: 0;
+        }
+
+        .telemetry-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .telemetry-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .telemetry-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+        }
+
+        .telemetry-unit {
+            font-size: 14px;
+            font-weight: 400;
+            color: var(--text-secondary);
+        }
+
+        .battery-bar {
+            width: 100%;
+            height: 8px;
+            background-color: var(--bg-tertiary);
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .battery-fill {
+            height: 100%;
+            background-color: var(--bg-light);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+
+        .signal-strength {
+            display: flex;
+            gap: 3px;
+            margin-top: 8px;
+        }
+
+        .signal-bar {
+            width: 100%;
+            height: 4px;
+            background-color: var(--bg-tertiary);
+            border-radius: 2px;
+            transition: background-color 0.3s;
+        }
+
+        .signal-bar.active {
+            background-color: var(--bg-light);
+        }
+
+        /* Content Area */
+        .content-area {
+            flex: 1;
+            display: flex;
+            padding: 20px;
+            overflow: hidden;
+            gap: 20px;
+        }
+
+        /* Video Feed Container */
+        .video-feed-container {
+            flex: 1;
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--glass-border);
+            height: 100%;
+        }
+
+        .video-canvas {
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            background-color: rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+        }
+
+        .video-top-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .video-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            padding: 8px 16px;
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            background-color: var(--bg-light);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(173, 187, 218, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(173, 187, 218, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(173, 187, 218, 0);
+            }
+        }
+
+        .timestamp {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .video-controls {
+            display: flex;
+            gap: 10px;
+            pointer-events: all;
+        }
+
+        .control-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            background-color: rgba(125, 145, 230, 0.5);
+            transform: scale(1.05);
+        }
+
+        .control-btn i {
+            color: var(--text-primary);
+            font-size: 18px;
+        }
+
+        .video-bottom-controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            pointer-events: all;
+        }
+
+        .zoom-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            padding: 8px 16px;
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .zoom-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .zoom-btn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .zoom-btn i {
+            color: var(--text-primary);
+            font-size: 16px;
+        }
+
+        .zoom-value {
+            font-size: 14px;
+            font-weight: 500;
+            min-width: 40px;
+            text-align: center;
+        }
+
+        .camera-angle {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            padding: 8px 16px;
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .angle-value {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .recording-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: rgba(125, 145, 230, 0.2);
+            padding: 8px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(125, 145, 230, 0.3);
+        }
+
+        .recording-dot {
+            width: 10px;
+            height: 10px;
+            background-color: var(--bg-light);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .recording-text {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* Toggle Button */
+        .toggle-view-btn {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 8px 16px;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-view-btn:hover {
+            background-color: rgba(125, 145, 230, 0.5);
+        }
+
+        /* Right Sidebar */
+        .right-sidebar {
+            width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Map Container */
+        .map-container {
+            flex: 1;
+            background-color: var(--bg-secondary);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            position: relative;
+            border: 1px solid var(--glass-border);
+            min-height: 300px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--glass-border);
+            z-index: 500;
+        }
+
+        .map-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .map-coordinates {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Announcement Panel */
+        .announcement-panel {
+            background-color: var(--bg-secondary);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid var(--glass-border);
+            height: 250px;
+        }
+
+        .panel-header {
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .panel-title i {
+            color: var(--bg-light);
+        }
+
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message {
+            padding: 10px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.sent {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.received {
+            background-color: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message-sender {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--bg-light);
+        }
+
+        .message-text {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            text-align: right;
+        }
+
+        .message-input-container {
+            padding: 12px;
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            gap: 10px;
+        }
+
+        .message-input {
+            flex: 1;
+            background-color: var(--bg-tertiary);
+            border: 1px solid transparent;
+            border-radius: 30px;
+            padding: 8px 16px;
+            color: var(--text-primary);
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .message-input:focus {
+            outline: none;
+            border-color: var(--bg-light);
+            box-shadow: 0 0 0 3px rgba(173, 187, 218, 0.3);
+        }
+
+        .send-button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--bg-light);
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(173, 187, 218, 0.3);
+        }
+
+        .send-button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 16px rgba(173, 187, 218, 0.4);
+        }
+
+        .send-button:active {
+            transform: scale(0.98);
+        }
+
+        .send-button i {
+            color: var(--bg-primary);
+            font-size: 18px;
+        }
+
+        /* Unique People Counter */
+        #unique-people {
+            position: absolute;
+            top: 70px;
+            left: 20px;
+            color: var(--bg-light);
+            font-size: 20px;
+            font-weight: bold;
+            z-index: 100;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+
+        /* Firebase Alert Container */
+        #firebase-alert-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            width: 380px;
+            z-index: 50000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .firebase-alert-popup {
+            background-color: #ff3b30;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            animation: slideIn 0.5s ease-out;
+            transition: all 0.3s ease;
+            color: white;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background-color: var(--bg-tertiary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background-color: var(--bg-card);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background-color: var(--bg-light);
+        }
+
+        /* Custom Leaflet Styles */
+        .leaflet-container {
+            background-color: var(--bg-secondary);
+        }
+
+        .leaflet-control-container .leaflet-top {
+            top: 10px;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .telemetry-sidebar {
+                width: 180px;
+            }
+            
+            .right-sidebar {
+                width: 300px;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .main-container {
+                flex-direction: column;
+            }
+            
+            .telemetry-sidebar {
+                width: 100%;
+                height: auto;
+                padding: 15px;
+                border-right: none;
+                border-bottom: 1px solid var(--glass-border);
+            }
+            
+            .telemetry-title {
+                margin-bottom: 15px;
+            }
+            
+            .telemetry-items {
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .telemetry-item {
+                flex: 1 0 calc(50% - 10px);
+                min-width: 150px;
+                margin-bottom: 0;
+            }
+            
+            .content-area {
+                flex-direction: column;
+            }
+            
+            .video-feed-container {
+                height: 300px;
+            }
+            
+            .right-sidebar {
+                width: 100%;
+                flex-direction: row;
+            }
+            
+            .map-container {
+                flex: 1;
+                min-height: 200px;
+            }
+            
+            .announcement-panel {
+                width: 350px;
+                height: 250px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .alert-container {
+                width: calc(100% - 40px);
+                right: 20px;
+                left: 20px;
+            }
+            
+            #firebase-alert-container {
+                width: calc(100% - 40px);
+                right: 20px;
+                left: 20px;
+            }
+            
+            .logo h1 {
+                font-size: 16px;
+            }
+            
+            .header-controls i {
+                font-size: 16px;
+            }
+            
+            .badge {
+                width: 16px;
+                height: 16px;
+                font-size: 9px;
+            }
+            
+            .paramedic-btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+            
+            .paramedic-btn span {
+                display: none;
+            }
+            
+            .paramedic-modal-content {
+                width: 95%;
+            }
+            
+            .content-area {
+                padding: 10px;
+                gap: 10px;
+            }
+            
+            .telemetry-items {
+                flex-direction: column;
+            }
+            
+            .telemetry-item {
+                flex: 1 0 100%;
+                min-width: 100%;
+            }
+            
+            .right-sidebar {
+                flex-direction: column;
+            }
+            
+            .announcement-panel {
+                width: 100%;
+                height: 200px;
+            }
+            
+            .panel-header {
+                padding: 10px 15px;
+            }
+            
+            .messages-container {
+                padding: 8px;
+            }
+            
+            .message-input-container {
+                padding: 8px;
+            }
+            
+            .alert-history-content {
+                width: 95%;
+                max-height: 90vh;
+            }
+            
+            .sos-alert-content {
+                width: 95%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <img src="/static/img/logo.png" alt="Drone Icon">
+            <h1>UAV Operations Dashboard</h1>
+        </div>
+        <div class="header-controls">
+            <div class="notification-badge" id="alert-history-trigger">
+                <i class="fas fa-bell"></i>
+                <span class="badge">3</span>
+            </div>
+            <div class="notification-badge">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span class="badge">1</span>
+            </div>
+            <div class="notification-badge">
+                <i class="fas fa-map-marker-alt"></i>
+            </div>
+            <button class="sos-btn" id="sos-btn">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>SOS</span>
+            </button>
+            <button class="paramedic-btn" id="paramedic-btn">
+                <i class="fas fa-ambulance"></i>
+                <span>Paramedic</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Firebase Alert Container -->
+    <div id="firebase-alert-container"></div>
+
+    <!-- SOS Alert Modal -->
+    <div class="sos-alert-modal" id="sos-alert-modal">
+        <div class="sos-alert-content">
+            <div class="sos-alert-header">
+                <div class="sos-alert-title">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>Emergency Alerts</span>
+                </div>
+                <button class="sos-alert-close" id="sos-alert-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="sos-alert-body" id="sos-alert-body">
+                <!-- SOS alerts will be added here dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Notification Container -->
+    <div class="alert-container" id="alert-container"></div>
+
+    <!-- Alert History Modal -->
+    <div class="alert-history-modal" id="alert-history-modal">
+        <div class="alert-history-content">
+            <div class="alert-history-header">
+                <div class="alert-history-title">
+                    <i class="fas fa-bell"></i>
+                    <span>Alert History</span>
+                </div>
+                <button class="alert-history-close" id="alert-history-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="alert-history-body" id="alert-history-body">
+                <!-- Alert history items will be added here dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Paramedic Modal -->
+    <div class="paramedic-modal" id="paramedic-modal">
+        <div class="paramedic-modal-content">
+            <div class="paramedic-modal-header">
+                <div class="paramedic-modal-title">
+                    <i class="fas fa-ambulance"></i>
+                    <span>Emergency Services</span>
+                </div>
+                <button class="paramedic-modal-close" id="paramedic-modal-close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="paramedic-modal-body">
+                <div class="paramedic-options">
+                    <div class="paramedic-option" id="dispatch-paramedic">
+                        <i class="fas fa-user-md"></i>
+                        <div class="paramedic-option-content">
+                            <div class="paramedic-option-title">Dispatch Paramedic</div>
+                            <div class="paramedic-option-description">Send paramedic to current location</div>
+                        </div>
+                        <i class="fas fa-chevron-right paramedic-option-arrow"></i>
+                    </div>
+                    <div class="paramedic-option" id="hospital-details">
+                        <i class="fas fa-hospital"></i>
+                        <div class="paramedic-option-content">
+                            <div class="paramedic-option-title">Hospital Details</div>
+                            <div class="paramedic-option-description">View nearby hospitals and facilities</div>
+                        </div>
+                        <i class="fas fa-chevron-right paramedic-option-arrow"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Telemetry Sidebar -->
+        <div class="telemetry-sidebar">
+            <div class="telemetry-title">
+                <i class="fas fa-satellite-dish"></i>
+                <span>Telemetry Data</span>
+            </div>
+            
+            <div class="telemetry-items">
+                <div class="telemetry-item">
+                    <div class="telemetry-label">Battery</div>
+                    <div class="telemetry-value"><span id="battery-value">75</span><span class="telemetry-unit">%</span></div>
+                    <div class="battery-bar">
+                        <div class="battery-fill" id="battery-fill"></div>
+                    </div>
+                </div>
+                
+                <div class="telemetry-item">
+                    <div class="telemetry-label">Altitude</div>
+                    <div class="telemetry-value"><span id="altitude-value">120</span><span class="telemetry-unit">m</span></div>
+                </div>
+                
+                <div class="telemetry-item">
+                    <div class="telemetry-label">Speed</div>
+                    <div class="telemetry-value"><span id="speed-value">15.2</span><span class="telemetry-unit">m/s</span></div>
+                </div>
+                
+                <div class="telemetry-item">
+                    <div class="telemetry-label">GPS</div>
+                    <div class="telemetry-value"><span id="gps-value">12</span><span class="telemetry-unit">sats</span></div>
+                </div>
+                
+                <div class="telemetry-item">
+                    <div class="telemetry-label">Signal Strength</div>
+                    <div class="signal-strength" id="signal-strength">
+                        <div class="signal-bar active"></div>
+                        <div class="signal-bar active"></div>
+                        <div class="signal-bar active"></div>
+                        <div class="signal-bar active"></div>
+                        <div class="signal-bar"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <div class="content-area">
+            <!-- Video Feed Container -->
+            <div class="video-feed-container">
+                <canvas id="video-canvas" class="video-canvas"></canvas>
+                <div id="unique-people">Unique People: 0</div>
+                <div class="video-overlay">
+                    <div class="video-top-controls">
+                        <div class="video-info">
+                            <div class="live-indicator">
+                                <div class="live-dot"></div>
+                                <span>LIVE</span>
+                            </div>
+                            <div class="timestamp" id="timestamp">14:32:45</div>
+                        </div>
+                        
+                        <div class="video-controls">
+                            <div class="control-btn" id="capture-btn">
+                                <i class="fas fa-camera"></i>
+                            </div>
+                            <div class="control-btn" id="fullscreen-btn">
+                                <i class="fas fa-expand"></i>
+                            </div>
+                            <div class="control-btn" id="settings-btn">
+                                <i class="fas fa-cog"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="video-bottom-controls">
+                        <div class="zoom-control">
+                            <button class="zoom-btn" id="zoom-out">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                            <div class="zoom-value" id="zoom-value">1.0x</div>
+                            <button class="zoom-btn" id="zoom-in">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="camera-angle">
+                            <i class="fas fa-video"></i>
+                            <div class="angle-value" id="angle-value">-15°</div>
+                        </div>
+                        
+                        <button class="toggle-view-btn" id="toggle-view-btn">
+                            <i class="fas fa-th"></i>
+                            <span>3D Grid View</span>
+                        </button>
+                        
+                        <div class="recording-status">
+                            <div class="recording-dot"></div>
+                            <div class="recording-text">REC</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Right Sidebar -->
+            <div class="right-sidebar">
+                <!-- Map Container -->
+                <div class="map-container">
+                    <div id="map"></div>
+                    
+                    <div class="map-overlay">
+                        <div class="map-title">GIS Location</div>
+                        <div class="map-coordinates" id="map-coordinates">12.8406° N, 80.1534° E</div>
+                    </div>
+                </div>
+                
+                <!-- Announcement Panel -->
+                <div class="announcement-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fas fa-comments"></i>
+                            <span>Communications</span>
+                        </div>
+                    </div>
+                    
+                    <div class="messages-container" id="messages-container">
+                        <div class="message received">
+                            <div class="message-sender">Ground Control</div>
+                            <div class="message-text">Drone has reached the target area. Please proceed with surveillance.</div>
+                            <div class="message-time">14:28:15</div>
+                        </div>
+                        
+                        <div class="message sent">
+                            <div class="message-text">Acknowledged. Beginning surveillance protocol.</div>
+                            <div class="message-time">14:28:42</div>
+                        </div>
+                        
+                        <div class="message received">
+                            <div class="message-sender">Ground Control</div>
+                            <div class="message-text">Battery at 75%. Estimated flight time remaining: 22 minutes.</div>
+                            <div class="message-time">14:30:05</div>
+                        </div>
+                    </div>
+                    
+                    <div class="message-input-container">
+                        <input type="text" class="message-input" id="message-input" placeholder="Type a message...">
+                        <button class="send-button" id="send-button">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/config.js"></script>
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getFirestore, collection, getDocs, query, orderBy, limit, updateDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+
+        // Firebase configuration is injected by the server from environment
+        // variables (see .env.example). Without it, SOS alerts are disabled.
+        const firebaseConfig = (window.STAMPIX_CONFIG || {}).firebase || null;
+        const app = firebaseConfig ? initializeApp(firebaseConfig) : null;
+        const db = app ? getFirestore(app) : null;
+        if (!db) console.info('[stampix] Firebase not configured: SOS alert sync disabled');
+
+        // Track the latest alert timestamp to avoid showing duplicate alerts
+        let latestAlertTimestamp = null;
+
+        // Function to show Firebase alert as a popup
+        function showFirebaseAlertPopup(alertData, alertId) {
+            // Create a high-priority alert container if it doesn't exist
+            let firebaseAlertContainer = document.getElementById('firebase-alert-container');
+            if (!firebaseAlertContainer) {
+                firebaseAlertContainer = document.createElement('div');
+                firebaseAlertContainer.id = 'firebase-alert-container';
+                document.body.appendChild(firebaseAlertContainer);
+            }
+            
+            // Convert timestamp to readable date
+            const alertDate = new Date(alertData.timestamp);
+            const formattedDate = alertDate.toLocaleString();
+            
+            // Determine alert icon based on type
+            let alertIcon = 'fas fa-exclamation-triangle';
+            let alertColor = '#ff3b30'; // Default red color
+            
+            if (alertData.type === 'EMERGENCY') {
+                alertIcon = 'fas fa-ambulance';
+                alertColor = '#ff3b30';
+            } else if (alertData.type === 'THEFT') {
+                alertIcon = 'fas fa-user-secret';
+                alertColor = '#ff9500';
+            }
+            
+            // Create alert popup
+            const alertPopup = document.createElement('div');
+            alertPopup.className = 'firebase-alert-popup';
+            alertPopup.style.cssText = `
+                background-color: ${alertColor};
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 12px;
+                padding: 15px;
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                animation: slideIn 0.5s ease-out;
+                transition: all 0.3s ease;
+                color: white;
+            `;
+            
+            alertPopup.innerHTML = `
+                <div class="alert-icon" style="color: white; font-size: 24px; margin-top: 2px;">
+                    <i class="${alertIcon}"></i>
+                </div>
+                <div class="alert-content" style="flex: 1;">
+                    <div class="alert-title" style="font-weight: 600; font-size: 18px; margin-bottom: 5px; color: white;">
+                        ${alertData.type}
+                    </div>
+                    <div class="alert-message" style="font-size: 14px; color: white; line-height: 1.4; margin-bottom: 10px;">
+                        ${alertData.description || 'No description provided'}
+                    </div>
+                    <div class="alert-time" style="font-size: 12px; color: rgba(255, 255, 255, 0.8); margin-bottom: 10px;">
+                        ${formattedDate}
+                    </div>
+                    <div class="alert-actions" style="display: flex; gap: 10px;">
+                        <button class="alert-action-btn" data-id="${alertId}" style="
+                            padding: 6px 12px;
+                            border-radius: 6px;
+                            border: none;
+                            font-size: 12px;
+                            font-weight: 500;
+                            cursor: pointer;
+                            transition: all 0.3s;
+                            background-color: rgba(255, 255, 255, 0.2);
+                            color: white;
+                        ">View Details</button>
+                        <button class="alert-close-btn" style="
+                            padding: 6px 12px;
+                            border-radius: 6px;
+                            border: none;
+                            font-size: 12px;
+                            font-weight: 500;
+                            cursor: pointer;
+                            transition: all 0.3s;
+                            background-color: rgba(255, 255, 255, 0.2);
+                            color: white;
+                        ">Dismiss</button>
+                    </div>
+                </div>
+            `;
+            
+            // Add to container
+            firebaseAlertContainer.appendChild(alertPopup);
+            
+            // Add event listeners
+            const viewDetailsBtn = alertPopup.querySelector('.alert-action-btn');
+            const closeBtn = alertPopup.querySelector('.alert-close-btn');
+            
+            viewDetailsBtn.addEventListener('click', () => {
+                // Open the SOS modal and show this alert
+                sosAlertModal.classList.add('active');
+                fetchSOSAlerts();
+                // Remove this popup
+                alertPopup.style.opacity = '0';
+                setTimeout(() => {
+                    alertPopup.remove();
+                }, 300);
+            });
+            
+            closeBtn.addEventListener('click', () => {
+                alertPopup.style.opacity = '0';
+                setTimeout(() => {
+                    alertPopup.remove();
+                }, 300);
+            });
+            
+            // Auto remove after 15 seconds
+            setTimeout(() => {
+                if (alertPopup.parentNode) {
+                    alertPopup.style.opacity = '0';
+                    setTimeout(() => {
+                        alertPopup.remove();
+                    }, 300);
+                }
+            }, 15000);
+        }
+
+        // Function to set up real-time listener for Firebase alerts
+        function setupFirebaseAlertListener() {
+            if (!db) return null;
+            try {
+                // Query the alerts collection from Firebase
+                const alertsQuery = query(
+                    collection(db, "alerts"),
+                    orderBy("timestamp", "desc"),
+                    limit(10)
+                );
+                
+                // Set up real-time listener
+                const unsubscribe = onSnapshot(alertsQuery, (querySnapshot) => {
+                    querySnapshot.docChanges().forEach((change) => {
+                        if (change.type === "added") {
+                            const alertData = change.doc.data();
+                            const alertId = change.doc.id;
+                            
+                            // Check if this is a new alert (not the initial load)
+                            if (latestAlertTimestamp && alertData.timestamp.toMillis() > latestAlertTimestamp) {
+                                // Show popup for new alert
+                                showFirebaseAlertPopup(alertData, alertId);
+                            }
+                            
+                            // Update the latest timestamp
+                            if (!latestAlertTimestamp || alertData.timestamp.toMillis() > latestAlertTimestamp) {
+                                latestAlertTimestamp = alertData.timestamp.toMillis();
+                            }
+                        }
+                    });
+                }, (error) => {
+                    console.error("Error setting up Firebase alert listener:", error);
+                });
+                
+                return unsubscribe;
+            } catch (error) {
+                console.error("Error setting up Firebase alert listener:", error);
+                return null;
+            }
+        }
+
+        // Initialize the Firebase alert listener when the page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!db) return;
+            // First, get the current latest alert timestamp
+            try {
+                const alertsQuery = query(
+                    collection(db, "alerts"),
+                    orderBy("timestamp", "desc"),
+                    limit(1)
+                );
+                
+                getDocs(alertsQuery).then((querySnapshot) => {
+                    if (!querySnapshot.empty) {
+                        const latestDoc = querySnapshot.docs[0];
+                        latestAlertTimestamp = latestDoc.data().timestamp.toMillis();
+                    }
+                    
+                    // Now set up the real-time listener
+                    setupFirebaseAlertListener();
+                }).catch((error) => {
+                    console.error("Error getting latest alert timestamp:", error);
+                    // Still try to set up the listener even if we couldn't get the latest timestamp
+                    setupFirebaseAlertListener();
+                });
+            } catch (error) {
+                console.error("Error initializing Firebase alerts:", error);
+                setupFirebaseAlertListener();
+            }
+        });
+
+        // Initialize Leaflet map with VIT Chennai coordinates
+        let map;
+        let droneMarker;
+        let droneCircle;
+        
+        function initMap() {
+            // Only initialize map if container exists and is visible
+            const mapContainer = document.getElementById('map');
+            if (!mapContainer || mapContainer.offsetWidth === 0) {
+                return;
+            }
+            
+            // Check if map is already initialized
+            if (map) {
+                map.remove();
+            }
+            
+            map = L.map('map', {
+                center: [12.8406, 80.1534], // VIT Chennai
+                zoom: 16,
+                zoomControl: false
+            });
+
+            // Add zoom control to top right
+            L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+
+            // Add tile layer
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Custom drone icon using the provided drone image
+            const droneIcon = L.icon({
+                iconUrl: '/static/img/logo.png',
+                iconSize: [40, 40],
+                iconAnchor: [20, 20],
+                popupAnchor: [0, -20],
+                className: 'custom-drone-icon'
+            });
+
+            // Add drone marker
+            droneMarker = L.marker([12.8406, 80.1534], { icon: droneIcon }).addTo(map);
+            
+            // Add circle to show drone range
+            droneCircle = L.circle([12.8406, 80.1534], {
+                color: '#06b6d4',
+                fillColor: '#06b6d4',
+                fillOpacity: 0.1,
+                radius: 50
+            }).addTo(map);
+        }
+        
+        // Initialize map when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize map after a short delay to ensure container is rendered
+            setTimeout(initMap, 100);
+            
+            // Set up a ResizeObserver to detect when the map container changes size
+            const mapContainer = document.getElementById('map');
+            if (mapContainer && 'ResizeObserver' in window) {
+                const resizeObserver = new ResizeObserver(() => {
+                    if (map) {
+                        map.invalidateSize();
+                    } else {
+                        initMap();
+                    }
+                });
+                resizeObserver.observe(mapContainer);
+            }
+            
+            // Fallback for browsers that don't support ResizeObserver
+            window.addEventListener('resize', () => {
+                if (map) {
+                    setTimeout(() => {
+                        map.invalidateSize();
+                    }, 100);
+                }
+            });
+        });
+
+        // Alert history array
+        const alertHistory = [];
+
+        // Alert messages
+        const alertMessages = [
+            {
+                title: "Crowd Alert",
+                message: "Food court area is getting crowded. Consider redirecting some visitors."
+            },
+            {
+                title: "Exit Congestion",
+                message: "Exit 3 is experiencing heavy traffic. Please advise alternative routes."
+            },
+            {
+                title: "Water Station Alert",
+                message: "Water station near Building A has a long queue. Additional resources needed."
+            },
+            {
+                title: "Crowd Management",
+                message: "Main entrance is crowded. Please deploy additional staff for assistance."
+            },
+            {
+                title: "Facility Alert",
+                message: "Restroom facilities in Block C are overcrowded. Maintenance required."
+            },
+            {
+                title: "Seating Area",
+                message: "Seating area near the fountain is at full capacity. Consider opening additional areas."
+            },
+            {
+                title: "Parking Alert",
+                message: "Parking lot B is almost full. Direct visitors to Parking lot C."
+            },
+            {
+                title: "Emergency Exit",
+                message: "Emergency exit 2 is blocked by crowd. Immediate clearance required."
+            }
+        ];
+
+        // Function to show alert
+        function showAlert() {
+            const alertContainer = document.getElementById('alert-container');
+            const randomAlert = alertMessages[Math.floor(Math.random() * alertMessages.length)];
+            
+            // Get current time
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            const timeString = `${hours}:${minutes}:${seconds}`;
+            
+            // Add to alert history
+            const alertHistoryItem = {
+                title: randomAlert.title,
+                message: randomAlert.message,
+                time: timeString
+            };
+            alertHistory.unshift(alertHistoryItem);
+            updateAlertHistory();
+            
+            const alertBox = document.createElement('div');
+            alertBox.className = 'alert-box';
+            alertBox.innerHTML = `
+                <div class="alert-icon">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="alert-content">
+                    <div class="alert-title">${randomAlert.title}</div>
+                    <div class="alert-message">${randomAlert.message}</div>
+                </div>
+                <div class="alert-close">
+                    <i class="fas fa-times"></i>
+                </div>
+            `;
+            
+            alertContainer.appendChild(alertBox);
+            
+            // Add event listener to close button
+            const closeButton = alertBox.querySelector('.alert-close');
+            closeButton.addEventListener('click', () => {
+                alertBox.style.opacity = '0';
+                setTimeout(() => {
+                    alertBox.remove();
+                }, 300);
+            });
+            
+            // Auto remove after 10 seconds
+            setTimeout(() => {
+                if (alertBox.parentNode) {
+                    alertBox.style.opacity = '0';
+                    setTimeout(() => {
+                        alertBox.remove();
+                    }, 300);
+                }
+            }, 10000);
+        }
+
+        // Function to update alert history
+        function updateAlertHistory() {
+            const alertHistoryBody = document.getElementById('alert-history-body');
+            alertHistoryBody.innerHTML = '';
+            
+            if (alertHistory.length === 0) {
+                alertHistoryBody.innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No alerts yet</p>';
+                return;
+            }
+            
+            alertHistory.forEach(alert => {
+                const alertItem = document.createElement('div');
+                alertItem.className = 'alert-history-item';
+                alertItem.innerHTML = `
+                    <div class="alert-history-icon">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="alert-history-content-inner">
+                        <div class="alert-history-title-inner">${alert.title}</div>
+                        <div class="alert-history-message">${alert.message}</div>
+                        <div class="alert-history-time">${alert.time}</div>
+                    </div>
+                `;
+                alertHistoryBody.appendChild(alertItem);
+            });
+        }
+
+        // Alert history modal controls
+        const alertHistoryModal = document.getElementById('alert-history-modal');
+        const alertHistoryTrigger = document.getElementById('alert-history-trigger');
+        const alertHistoryClose = document.getElementById('alert-history-close');
+
+        alertHistoryTrigger.addEventListener('click', () => {
+            alertHistoryModal.classList.add('active');
+            // Reset the badge count when opening the alert history
+            const badge = alertHistoryTrigger.querySelector('.badge');
+            if (badge) {
+                badge.style.display = 'none';
+            }
+        });
+
+        alertHistoryClose.addEventListener('click', () => {
+            alertHistoryModal.classList.remove('active');
+        });
+
+        // Close modal when clicking outside
+        alertHistoryModal.addEventListener('click', (e) => {
+            if (e.target === alertHistoryModal) {
+                alertHistoryModal.classList.remove('active');
+            }
+        });
+
+        // SOS Alert Modal controls
+        const sosBtn = document.getElementById('sos-btn');
+        const sosAlertModal = document.getElementById('sos-alert-modal');
+        const sosAlertClose = document.getElementById('sos-alert-close');
+        const sosAlertBody = document.getElementById('sos-alert-body');
+
+        sosBtn.addEventListener('click', () => {
+            sosAlertModal.classList.add('active');
+            fetchSOSAlerts();
+        });
+
+        sosAlertClose.addEventListener('click', () => {
+            sosAlertModal.classList.remove('active');
+        });
+
+        // Close modal when clicking outside
+        sosAlertModal.addEventListener('click', (e) => {
+            if (e.target === sosAlertModal) {
+                sosAlertModal.classList.remove('active');
+            }
+        });
+
+        // Function to fetch SOS alerts from Firebase
+        async function fetchSOSAlerts() {
+            if (!db) {
+                sosAlertBody.innerHTML = '<div class="sos-alert-empty"><i class="fas fa-plug"></i><p>Firebase is not configured. Set the STAMPIX_FIREBASE_* variables to receive SOS alerts.</p></div>';
+                return;
+            }
+            try {
+                sosAlertBody.innerHTML = '<div class="sos-alert-empty"><i class="fas fa-spinner fa-spin"></i><p>Loading alerts...</p></div>';
+                
+                // Query the alerts collection from Firebase
+                const alertsQuery = query(
+                    collection(db, "alerts"),
+                    orderBy("timestamp", "desc"),
+                    limit(10)
+                );
+                
+                const querySnapshot = await getDocs(alertsQuery);
+                
+                if (querySnapshot.empty) {
+                    sosAlertBody.innerHTML = '<div class="sos-alert-empty"><i class="fas fa-check-circle"></i><p>No active alerts</p></div>';
+                    return;
+                }
+                
+                sosAlertBody.innerHTML = '';
+                
+                querySnapshot.forEach((doc) => {
+                    const alertData = doc.data();
+                    const alertId = doc.id;
+                    
+                    // Convert timestamp to readable date
+                    const alertDate = new Date(alertData.timestamp);
+                    const formattedDate = alertDate.toLocaleString();
+                    
+                    // Create alert item
+                    const alertItem = document.createElement('div');
+                    alertItem.className = 'sos-alert-item';
+                    
+                    // Determine alert icon based on type
+                    let alertIcon = 'fas fa-exclamation-triangle';
+                    if (alertData.type === 'EMERGENCY') {
+                        alertIcon = 'fas fa-ambulance';
+                    } else if (alertData.type === 'THEFT') {
+                        alertIcon = 'fas fa-user-secret';
+                    }
+                    
+                    // Format location if available
+                    let locationHtml = '';
+                    if (alertData.location) {
+                        locationHtml = `
+                            <div class="sos-alert-location">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span>Lat: ${alertData.location.lat}, Lng: ${alertData.location.lng}</span>
+                            </div>
+                        `;
+                    }
+                    
+                    alertItem.innerHTML = `
+                        <div class="sos-alert-icon">
+                            <i class="${alertIcon}"></i>
+                        </div>
+                        <div class="sos-alert-content-inner">
+                            <div class="sos-alert-type">${alertData.type}</div>
+                            <div class="sos-alert-description">${alertData.description || 'No description provided'}</div>
+                            <div class="sos-alert-time">${formattedDate}</div>
+                            ${locationHtml}
+                            <div class="sos-alert-status ${alertData.status.toLowerCase()}">${alertData.status}</div>
+                            <div class="sos-alert-actions">
+                                <button class="sos-alert-action-btn sos-alert-respond" data-id="${alertId}">Respond</button>
+                                <button class="sos-alert-action-btn sos-alert-resolve" data-id="${alertId}">Resolve</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    sosAlertBody.appendChild(alertItem);
+                });
+                
+                // Add event listeners to action buttons
+                document.querySelectorAll('.sos-alert-respond').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const alertId = this.getAttribute('data-id');
+                        respondToAlert(alertId);
+                    });
+                });
+                
+                document.querySelectorAll('.sos-alert-resolve').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const alertId = this.getAttribute('data-id');
+                        resolveAlert(alertId);
+                    });
+                });
+                
+            } catch (error) {
+                console.error("Error fetching SOS alerts:", error);
+                sosAlertBody.innerHTML = '<div class="sos-alert-empty"><i class="fas fa-exclamation-triangle"></i><p>Error loading alerts. Please try again.</p></div>';
+            }
+        }
+
+        // Function to respond to an alert
+        async function respondToAlert(alertId) {
+            if (!db) return;
+            try {
+                // Update the alert status in Firebase
+                await updateDoc(doc(db, "alerts", alertId), {
+                    status: "RESPONDED"
+                });
+                
+                // Refresh the alerts
+                fetchSOSAlerts();
+                
+                // Show a notification
+                showNotification("Alert response dispatched", "success");
+            } catch (error) {
+                console.error("Error responding to alert:", error);
+                showNotification("Error responding to alert", "error");
+            }
+        }
+
+        // Function to resolve an alert
+        async function resolveAlert(alertId) {
+            if (!db) return;
+            try {
+                // Update the alert status in Firebase
+                await updateDoc(doc(db, "alerts", alertId), {
+                    status: "RESOLVED"
+                });
+                
+                // Refresh the alerts
+                fetchSOSAlerts();
+                
+                // Show a notification
+                showNotification("Alert marked as resolved", "success");
+            } catch (error) {
+                console.error("Error resolving alert:", error);
+                showNotification("Error resolving alert", "error");
+            }
+        }
+
+        // Function to show a notification
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = 'alert-box';
+            
+            if (type === 'success') {
+                notification.style.backgroundColor = 'rgba(52, 199, 89, 0.9)';
+                notification.style.borderColor = 'rgba(52, 199, 89, 0.7)';
+            } else {
+                notification.style.backgroundColor = 'rgba(255, 59, 48, 0.9)';
+                notification.style.borderColor = 'rgba(255, 59, 48, 0.7)';
+            }
+            
+            notification.innerHTML = `
+                <div class="alert-icon">
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                </div>
+                <div class="alert-content">
+                    <div class="alert-message">${message}</div>
+                </div>
+                <div class="alert-close">
+                    <i class="fas fa-times"></i>
+                </div>
+            `;
+            
+            document.getElementById('alert-container').appendChild(notification);
+            
+            // Add event listener to close button
+            const closeButton = notification.querySelector('.alert-close');
+            closeButton.addEventListener('click', () => {
+                notification.style.opacity = '0';
+                setTimeout(() => {
+                    notification.remove();
+                }, 300);
+            });
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.style.opacity = '0';
+                    setTimeout(() => {
+                        notification.remove();
+                    }, 300);
+                }
+            }, 5000);
+        }
+
+        // Paramedic modal controls
+        const paramedicBtn = document.getElementById('paramedic-btn');
+        const paramedicModal = document.getElementById('paramedic-modal');
+        const paramedicModalClose = document.getElementById('paramedic-modal-close');
+        const dispatchParamedic = document.getElementById('dispatch-paramedic');
+        const hospitalDetails = document.getElementById('hospital-details');
+
+        paramedicBtn.addEventListener('click', () => {
+            paramedicModal.classList.add('active');
+        });
+
+        paramedicModalClose.addEventListener('click', () => {
+            paramedicModal.classList.remove('active');
+        });
+
+        // Close modal when clicking outside
+        paramedicModal.addEventListener('click', (e) => {
+            if (e.target === paramedicModal) {
+                paramedicModal.classList.remove('active');
+            }
+        });
+
+        // Handle dispatch paramedic
+        dispatchParamedic.addEventListener('click', () => {
+            paramedicModal.classList.remove('active');
+            alert('Paramedic dispatched to current location!');
+        });
+
+        // Handle hospital details
+        hospitalDetails.addEventListener('click', () => {
+            paramedicModal.classList.remove('active');
+            window.location.href = '/hospitals';
+        });
+
+        // Show alerts every 20 seconds
+        setInterval(showAlert, 20000);
+        
+        // Show initial alert after 5 seconds
+        setTimeout(showAlert, 5000);
+
+        // Update timestamp
+        function updateTimestamp() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('timestamp').textContent = `${hours}:${minutes}:${seconds}`;
+        }
+        
+        setInterval(updateTimestamp, 1000);
+        updateTimestamp();
+        
+        // Canvas-based video rendering for smoother performance
+        const canvas = document.getElementById('video-canvas');
+        const ctx = canvas.getContext('2d');
+        let isGridView = false;
+        let animationFrameId;
+        
+        // Set canvas size to match container
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        
+        // Initial resize and add resize listener
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // Function to fetch and display frames
+        function fetchFrame() {
+            const endpoint = isGridView ? '/grid_feed' : '/original_feed';
+            
+            fetch(endpoint)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    const img = new Image();
+                    img.onload = function() {
+                        // Clear canvas
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        
+                        // Calculate scaling to fit canvas while maintaining aspect ratio
+                        const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+                        const x = (canvas.width / 2) - (img.width / 2) * scale;
+                        const y = (canvas.height / 2) - (img.height / 2) * scale;
+                        
+                        // Draw image on canvas
+                        ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
+                    };
+                    img.src = URL.createObjectURL(blob);
+                })
+                .catch(error => {
+                    console.error('Error fetching frame:', error);
+                })
+                .finally(() => {
+                    // Schedule next frame fetch
+                    animationFrameId = requestAnimationFrame(fetchFrame);
+                });
+        }
+        
+        // Start fetching frames
+        fetchFrame();
+        
+        // Toggle between original and grid view
+        const toggleViewBtn = document.getElementById('toggle-view-btn');
+        
+        toggleViewBtn.addEventListener('click', () => {
+            isGridView = !isGridView;
+            
+            if (isGridView) {
+                toggleViewBtn.innerHTML = '<i class="fas fa-video"></i><span>Original View</span>';
+            } else {
+                toggleViewBtn.innerHTML = '<i class="fas fa-th"></i><span>3D Grid View</span>';
+            }
+        });
+        
+        // Zoom controls
+        let zoomLevel = 1.0;
+        const zoomValueElement = document.getElementById('zoom-value');
+        const zoomInButton = document.getElementById('zoom-in');
+        const zoomOutButton = document.getElementById('zoom-out');
+        
+        zoomInButton.addEventListener('click', () => {
+            if (zoomLevel < 3.0) {
+                zoomLevel += 0.1;
+                zoomValueElement.textContent = `${zoomLevel.toFixed(1)}x`;
+            }
+        });
+        
+        zoomOutButton.addEventListener('click', () => {
+            if (zoomLevel > 0.5) {
+                zoomLevel -= 0.1;
+                zoomValueElement.textContent = `${zoomLevel.toFixed(1)}x`;
+            }
+        });
+        
+        // Camera angle control
+        let cameraAngle = -15;
+        const angleValueElement = document.getElementById('angle-value');
+        
+        setInterval(() => {
+            // Simulate camera angle changes
+            cameraAngle += (Math.random() - 0.5) * 2;
+            cameraAngle = Math.max(-45, Math.min(45, cameraAngle));
+            angleValueElement.textContent = `${cameraAngle.toFixed(0)}°`;
+        }, 3000);
+        
+        // Message functionality
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const messagesContainer = document.getElementById('messages-container');
+        
+        function sendMessage() {
+            const messageText = messageInput.value.trim();
+            if (messageText === '') return;
+            
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            const timeString = `${hours}:${minutes}:${seconds}`;
+            
+            // Add your sent message to chat
+            const messageElement = document.createElement('div');
+            messageElement.className = 'message sent';
+            messageElement.innerHTML = `
+                <div class="message-text">${messageText}</div>
+                <div class="message-time">${timeString}</div>
+            `;
+            
+            messagesContainer.appendChild(messageElement);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            
+            messageInput.value = '';
+            
+            // **Text-to-Speech for sent message**
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(messageText);
+                utterance.lang = 'en-US';
+                window.speechSynthesis.speak(utterance);
+            }
+            
+            // Simulate response after a delay
+            setTimeout(() => {
+                const responses = [
+                    "Message received. Standing by for further instructions.",
+                    "Acknowledged. Continuing current mission.",
+                    "Data logged. Proceeding as planned.",
+                    "Affirmative. Adjusting course accordingly.",
+                    "Copy that. Monitoring situation."
+                ];
+
+                const randomResponse = responses[Math.floor(Math.random() * responses.length)];
+            
+                const responseElement = document.createElement('div');
+                responseElement.className = 'message received';
+                responseElement.innerHTML = `
+                    <div class="message-sender">Ground Control</div>
+                    <div class="message-text">${randomResponse}</div>
+                    <div class="message-time">${timeString}</div>
+                `;
+                 
+                messagesContainer.appendChild(responseElement);
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+                // **Text-to-Speech for received message**
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(randomResponse);
+                    utterance.lang = 'en-US';
+                    window.speechSynthesis.speak(utterance);
+                }
+            }, 1500 + Math.random() * 2000);
+        }
+        
+        // Telemetry data simulation
+        let batteryLevel = 75;
+        let altitude = 120;
+        let speed = 15.2;
+        let gpsSatellites = 12;
+        let signalStrength = 4;
+        
+        function updateTelemetry() {
+            // Update battery (slowly decreasing)
+            batteryLevel -= 0.05;
+            if (batteryLevel < 20) {
+                batteryLevel = 100; // Reset for demo
+            }
+            document.getElementById('battery-value').textContent = Math.round(batteryLevel);
+            document.getElementById('battery-fill').style.width = `${batteryLevel}%`;
+            
+            // Update altitude (varying)
+            altitude += (Math.random() - 0.5) * 10;
+            altitude = Math.max(50, Math.min(200, altitude));
+            document.getElementById('altitude-value').textContent = Math.round(altitude);
+            
+            // Update speed (varying)
+            speed += (Math.random() - 0.5) * 2;
+            speed = Math.max(5, Math.min(25, speed));
+            document.getElementById('speed-value').textContent = speed.toFixed(1);
+            
+            // Update GPS satellites
+            if (Math.random() < 0.1) {
+                gpsSatellites = Math.max(8, Math.min(14, gpsSatellites + (Math.random() > 0.5 ? 1 : -1)));
+                document.getElementById('gps-value').textContent = gpsSatellites;
+            }
+            
+            // Update signal strength
+            if (Math.random() < 0.1) {
+                signalStrength = Math.max(1, Math.min(5, signalStrength + (Math.random() > 0.5 ? 1 : -1)));
+                const signalBars = document.querySelectorAll('.signal-bar');
+                signalBars.forEach((bar, index) => {
+                    if (index < signalStrength) {
+                        bar.classList.add('active');
+                    } else {
+                        bar.classList.remove('active');
+                    }
+                });
+            }
+            
+            // Update drone position on map if map exists
+            if (droneMarker && droneCircle) {
+                const currentPos = droneMarker.getLatLng();
+                const newLat = currentPos.lat + (Math.random() - 0.5) * 0.0005;
+                const newLng = currentPos.lng + (Math.random() - 0.5) * 0.0005;
+                
+                // Keep drone within VIT Chennai bounds
+                const boundedLat = Math.max(12.837, Math.min(12.844, newLat));
+                const boundedLng = Math.max(80.150, Math.min(80.157, newLng));
+                
+                const newPos = [boundedLat, boundedLng];
+                droneMarker.setLatLng(newPos);
+                droneCircle.setLatLng(newPos);
+                
+                // Update coordinates display
+                document.getElementById('map-coordinates').textContent = 
+                    `${boundedLat.toFixed(4)}° N, ${boundedLng.toFixed(4)}° E`;
+            }
+        }
+        
+        // Update telemetry every 2 seconds
+        setInterval(updateTelemetry, 2000);
+        
+        // Video control interactions
+        document.getElementById('capture-btn').addEventListener('click', () => {
+            // Simulate photo capture
+            const flash = document.createElement('div');
+            flash.style.position = 'absolute';
+            flash.style.top = '0';
+            flash.style.left = '0';
+            flash.style.width = '100%';
+            flash.style.height = '100%';
+            flash.style.backgroundColor = 'white';
+            flash.style.opacity = '0.8';
+            flash.style.pointerEvents = 'none';
+            flash.style.zIndex = '1000';
+            
+            document.querySelector('.video-feed-container').appendChild(flash);
+            
+            setTimeout(() => {
+                flash.style.transition = 'opacity 0.3s';
+                flash.style.opacity = '0';
+                setTimeout(() => flash.remove(), 300);
+            }, 100);
+        });
+        
+        document.getElementById('fullscreen-btn').addEventListener('click', () => {
+            const videoContainer = document.querySelector('.video-feed-container');
+            if (!document.fullscreenElement) {
+                videoContainer.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        });
+        
+        document.getElementById('settings-btn').addEventListener('click', () => {
+            // Simulate settings menu
+            alert('Settings panel would open here in a full implementation');
+        });
+        
+        // Notification badge interactions
+        document.querySelectorAll('.notification-badge').forEach(badge => {
+            badge.addEventListener('click', () => {
+                const badgeElement = badge.querySelector('.badge');
+                if (badgeElement) {
+                    badgeElement.style.display = 'none';
+                }
+            });
+        });
+        
+        // Message input enter key
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        
+        // Send button click
+        sendButton.addEventListener('click', sendMessage);
+        
+        // Update unique people counter
+        async function updateStats() {
+            try {
+                const response = await fetch('/stats');
+                const data = await response.json();
+                document.getElementById('unique-people').textContent = `Unique People: ${data.unique_people}` + (data.risk_level ? `  |  Risk: ${data.risk_level}` : '');
+            } catch(err) {
+                console.error('Failed to fetch stats', err);
+            }
+        }
+
+        // Update stats every 1 second
+        setInterval(updateStats, 1000);
+    </script>
+</body>
+</html>

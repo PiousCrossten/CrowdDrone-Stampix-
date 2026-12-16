@@ -1,0 +1,54 @@
+# STAMPIX configuration. Every key can be overridden with an environment variable
+# named STAMPIX_<SECTION>_<KEY>, e.g. STAMPIX_SOURCE_URI=rtsp://192.168.1.10/live
+
+detector:
+  weights: yolov8x.pt        # yolov8n.pt / yolov8s.pt for CPU or Jetson-class hardware
+  conf: 0.25                 # low threshold: aerial people are small
+  iou: 0.5
+  tracker: bytetrack.yaml    # or botsort.yaml
+  device: null               # auto; e.g. "cuda:0" or "cpu"
+  imgsz: null
+  image_tiles: 2             # tiled inference for uploaded stills (1 = off)
+  tile_overlap: 0.2
+
+source:
+  uri: fn_vd.mp4             # drone video file, RTSP/HTTP stream, or webcam index "0"
+  loop: true
+
+grid:
+  cell_px: 40
+  cell_area_m2: 4.0          # ground area of one cell; calibrate per altitude
+
+tracking:
+  min_hits: 5                # frames before a track ID counts as a unique person
+  trail_length: 20
+  max_age_frames: 60
+
+risk:
+  capacity_per_cell: 6.0     # people per cell treated as "full" (density = 1.0)
+  smoothing_window: 15
+  w_density: 0.55
+  w_motion: 0.30
+  w_temporal: 0.15
+  warning: 0.45
+  critical: 0.70
+  hysteresis: 0.05
+  accel_threshold: 150.0
+
+alerts:
+  cooldown_s: 10
+  webhook_url: null          # POSTs each alert as JSON when set
+
+firebase:                    # leave empty here; set STAMPIX_FIREBASE_* in .env
+  apiKey: null
+  authDomain: null
+  projectId: null
+  storageBucket: null
+  messagingSenderId: null
+  appId: null
+
+server:
+  host: 0.0.0.0
+  port: 5000
+  jpeg_quality: 80
+  max_upload_mb: 25

@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>STAMPIX CrowdSense | Crowd Mapping from Drone Imagery</title>
+<meta name="description" content="Upload a drone photo of a crowd and instantly get a dynamic virtual map with density heatmaps and per-person analytics.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#07080d;--surface:rgba(15,17,28,.92);--surface2:rgba(22,24,38,.85);
+  --accent:hsl(195,100%,50%);--accent-dim:hsl(195,60%,35%);
+  --danger:hsl(0,85%,60%);--warn:hsl(40,100%,55%);--ok:hsl(130,65%,50%);
+  --text:#e4e7f0;--text-dim:rgba(180,185,210,.7);
+  --radius:12px;--glow:0 0 20px rgba(0,180,255,.25);
+  --font:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;overflow:hidden;font-family:var(--font);background:var(--bg);color:var(--text);}
+
+#app{display:flex;height:100vh;width:100vw;}
+
+/* ─── SIDEBAR ─── */
+#sidebar{
+  width:380px;min-width:320px;max-width:420px;display:flex;flex-direction:column;
+  background:var(--surface);border-right:1px solid rgba(100,200,255,.12);
+  z-index:20;position:relative;overflow:hidden;
+}
+#sidebar::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:180px;
+  background:linear-gradient(135deg,rgba(0,140,255,.12),rgba(120,0,255,.08));
+  pointer-events:none;
+}
+.sidebar-header{padding:28px 24px 0;position:relative;z-index:1;}
+.logo{
+  font-size:22px;font-weight:800;letter-spacing:1.5px;
+  background:linear-gradient(135deg,var(--accent),#a855f7);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.subtitle{font-size:12px;color:var(--text-dim);margin-top:4px;font-weight:400;letter-spacing:.5px;}
+
+.upload-section{padding:20px 24px;position:relative;z-index:1;}
+#drop-zone{
+  border:2px dashed rgba(100,200,255,.3);border-radius:var(--radius);
+  padding:36px 16px;text-align:center;cursor:pointer;
+  transition:all .3s ease;background:rgba(0,180,255,.04);
+}
+#drop-zone:hover,#drop-zone.drag-over{border-color:var(--accent);background:rgba(0,180,255,.1);box-shadow:var(--glow);}
+#drop-zone .icon{font-size:38px;margin-bottom:10px;filter:drop-shadow(0 0 10px rgba(0,180,255,.4));}
+#drop-zone p{font-size:13px;line-height:1.6;color:var(--text-dim);}
+#drop-zone p strong{color:var(--accent);cursor:pointer;}
+#file-input{display:none;}
+
+#preview-wrap{display:none;margin-top:14px;border-radius:var(--radius);overflow:hidden;border:1px solid rgba(100,200,255,.12);position:relative;}
+#preview-img{width:100%;display:block;object-fit:cover;max-height:180px;}
+.preview-badge{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.7);padding:3px 10px;border-radius:20px;font-size:11px;color:var(--accent);backdrop-filter:blur(6px);border:1px solid rgba(100,200,255,.2);}
+
+#detect-btn{
+  width:100%;padding:14px;border:none;border-radius:var(--radius);
+  background:linear-gradient(135deg,#0891b2,#6d28d9);color:#fff;
+  font-size:14px;font-weight:700;cursor:pointer;margin-top:14px;
+  letter-spacing:.5px;text-transform:uppercase;transition:all .25s ease;
+}
+#detect-btn:hover{box-shadow:0 0 30px rgba(6,182,212,.4),0 0 60px rgba(109,40,217,.2);transform:translateY(-1px);}
+#detect-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
+#detect-btn .spinner{display:none;width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;margin-right:8px;vertical-align:middle;}
+#detect-btn.loading .spinner{display:inline-block;}
+#detect-btn.loading .btn-text{opacity:.7;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 24px;margin-top:4px;}
+.stat-card{background:var(--surface2);border-radius:10px;padding:14px 16px;border:1px solid rgba(100,200,255,.08);transition:border-color .2s;}
+.stat-card:hover{border-color:rgba(100,200,255,.2);}
+.stat-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);}
+.stat-value{font-size:22px;font-weight:800;margin-top:4px;font-family:var(--mono);}
+.stat-value.accent{color:var(--accent);}
+.stat-value.danger{color:var(--danger);}
+.stat-value.warn{color:var(--warn);}
+.stat-value.ok{color:var(--ok);}
+
+.legend-section{padding:16px 24px;margin-top:auto;}
+.legend-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);margin-bottom:10px;}
+.legend-items{display:flex;flex-direction:column;gap:8px;}
+.legend-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-dim);}
+.legend-dot{width:14px;height:14px;border-radius:4px;flex-shrink:0;}
+.legend-dot.high{background:rgba(255,51,51,.8);box-shadow:0 0 8px rgba(255,51,51,.5);}
+.legend-dot.med{background:rgba(255,204,0,.8);box-shadow:0 0 8px rgba(255,204,0,.5);}
+.legend-dot.low{background:rgba(51,153,255,.8);box-shadow:0 0 8px rgba(51,153,255,.5);}
+.legend-dot.person{background:#fff;box-shadow:0 0 6px rgba(255,255,255,.5);}
+
+/* ─── MAP AREA ─── */
+#map-area{flex:1;position:relative;background:radial-gradient(ellipse at 40% 60%,#0a0e1a,#050608);overflow:hidden;display:flex;align-items:center;justify-content:center;}
+#map-canvas{display:block;cursor:crosshair;}
+.map-watermark{
+  position:absolute;top:20px;left:50%;transform:translateX(-50%);
+  font-size:clamp(14px,2.5vw,22px);font-weight:800;text-transform:uppercase;letter-spacing:3px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,180,255,.8),rgba(168,85,247,.7));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 12px rgba(0,180,255,.3));
+}
+.map-timestamp{
+  position:absolute;top:20px;right:20px;
+  background:rgba(0,0,0,.6);padding:6px 14px;border-radius:20px;
+  font-size:12px;font-family:var(--mono);color:var(--accent);
+  border:1px solid rgba(0,180,255,.2);backdrop-filter:blur(6px);
+}
+.empty-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+.empty-state .icon{font-size:80px;opacity:.15;margin-bottom:16px;}
+.empty-state p{font-size:14px;color:var(--text-dim);opacity:.5;text-align:center;line-height:1.7;}
+
+/* Person menu — flat style like reference */
+.person-menu{
+  position:absolute;display:none;z-index:100;
+  background:rgba(10,10,26,.92);border:1px solid rgba(100,200,255,.4);
+  border-radius:10px;padding:14px 16px;width:220px;
+  box-shadow:0 0 24px rgba(100,200,255,.25),0 8px 40px rgba(0,0,0,.6);
+  backdrop-filter:blur(12px);animation:pop-in .2s ease;
+}
+@keyframes pop-in{from{opacity:0;transform:scale(.9);}to{opacity:1;transform:scale(1);}}
+.person-menu h3{
+  font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px;
+  text-align:center;text-transform:uppercase;letter-spacing:1px;
+  text-shadow:0 0 6px rgba(0,180,255,.4);
+}
+.person-menu .pm-info{font-size:11px;color:var(--text-dim);text-align:center;margin-bottom:10px;}
+.person-menu .pm-info div{margin:3px 0;}
+.person-menu .pm-info span{color:var(--text);font-weight:600;}
+.pm-close{position:absolute;top:6px;right:10px;font-size:16px;cursor:pointer;color:rgba(255,100,100,.7);transition:color .2s;}
+.pm-close:hover{color:var(--danger);text-shadow:0 0 5px rgba(255,100,100,.7);}
+.pm-item{
+  padding:9px 12px;margin:4px 0;border-radius:6px;cursor:pointer;
+  background:rgba(30,30,60,.6);border:1px solid transparent;
+  font-size:12px;font-weight:600;color:var(--text);text-align:center;
+  transition:all .2s ease;
+}
+.pm-item:hover{
+  background:rgba(50,50,100,.8);border-color:rgba(100,200,255,.4);
+  box-shadow:0 0 12px rgba(100,200,255,.2);transform:translateY(-1px);
+}
+.pm-item.emergency{color:#ff6b6b;}
+.pm-item.emergency:hover{border-color:rgba(255,80,80,.5);box-shadow:0 0 12px rgba(255,80,80,.25);}
+.pm-divider{height:1px;background:rgba(100,200,255,.12);margin:8px 0;}
+
+/* Toast */
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(60px);background:var(--surface);border:1px solid rgba(100,200,255,.2);padding:12px 24px;border-radius:30px;font-size:13px;box-shadow:0 8px 40px rgba(0,0,0,.5);z-index:200;transition:all .4s cubic-bezier(.16,1,.3,1);opacity:0;pointer-events:none;backdrop-filter:blur(10px);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto;}
+
+@media(max-width:860px){
+  #app{flex-direction:column;}
+  #sidebar{width:100%;min-width:unset;max-width:unset;max-height:280px;border-right:none;border-bottom:1px solid rgba(100,200,255,.12);flex-direction:row;flex-wrap:wrap;overflow-y:auto;}
+  .sidebar-header{width:100%;}
+  .upload-section{flex:1;min-width:200px;}
+  .stats-grid{flex:1;min-width:200px;padding:10px;}
+  .legend-section{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">CrowdSense</div>
+      <div class="subtitle">Real-Time Drone Crowd Mapping Engine</div>
+    </div>
+    <div class="upload-section">
+      <div id="drop-zone">
+        <div class="icon">📸</div>
+        <p>Drag &amp; drop a <strong>drone image</strong> here<br>or <strong id="browse-trigger">browse files</strong></p>
+        <input type="file" id="file-input" accept="image/*">
+      </div>
+      <div id="preview-wrap"><img id="preview-img" alt="preview"><div class="preview-badge" id="preview-badge">—</div></div>
+      <button id="detect-btn" disabled><span class="spinner"></span><span class="btn-text">Analyse &amp; Generate Map</span></button>
+    </div>
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card"><div class="stat-label">People Detected</div><div class="stat-value accent" id="stat-count">—</div></div>
+      <div class="stat-card"><div class="stat-label">Avg Confidence</div><div class="stat-value warn" id="stat-density">—</div></div>
+      <div class="stat-card"><div class="stat-label">High-Density Cells</div><div class="stat-value danger" id="stat-risk">—</div></div>
+      <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value ok" id="stat-status">Idle</div></div>
+    </div>
+    <div class="legend-section">
+      <div class="legend-title">Map Legend</div>
+      <div class="legend-items">
+        <div class="legend-row"><div class="legend-dot person"></div>Detected Person</div>
+        <div class="legend-row"><div class="legend-dot high"></div>High Density (&gt; 70 %)</div>
+        <div class="legend-row"><div class="legend-dot med"></div>Medium Density (40–70 %)</div>
+        <div class="legend-row"><div class="legend-dot low"></div>Low Density (&lt; 40 %)</div>
+        <div class="legend-row"><div class="legend-dot" style="background:rgba(68,255,68,.85);box-shadow:0 0 6px rgba(68,255,68,.5)"></div>Entry Gate</div>
+        <div class="legend-row"><div class="legend-dot" style="background:rgba(255,170,0,.85);box-shadow:0 0 6px rgba(255,170,0,.5)"></div>Exit Gate</div>
+        <div class="legend-row"><div class="legend-dot" style="background:rgba(168,85,247,.85);box-shadow:0 0 6px rgba(168,85,247,.5)"></div>Stall</div>
+        <div class="legend-row"><div class="legend-dot" style="background:rgba(0,220,255,.85);box-shadow:0 0 6px rgba(0,220,255,.5)"></div>Restroom</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="map-area">
+    <canvas id="map-canvas"></canvas>
+    <div class="map-watermark">CrowdSense Virtual Map</div>
+    <div class="map-timestamp" id="map-timestamp">LIVE 00:00:00</div>
+    <div class="empty-state" id="empty-state">
+      <div class="icon">🛸</div>
+      <p>Upload a drone crowd image to generate<br>your real-time virtual map.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Person Menu (flat style, like reference) -->
+<div class="person-menu" id="person-menu">
+  <div class="pm-close" id="pm-close">×</div>
+  <h3>Attendee Info</h3>
+  <div class="pm-info">
+    <div>ID: <span id="pm-id">—</span></div>
+    <div>Zone: <span id="pm-zone">—</span></div>
+    <div>Confidence: <span id="pm-conf">—</span></div>
+  </div>
+  <div class="pm-item" id="pm-track">Track Movement</div>
+  <div class="pm-item" id="pm-nearby">Show Nearby People</div>
+  <div class="pm-item" id="pm-details">View Full Details</div>
+  <div class="pm-divider"></div>
+  <div class="pm-item" id="pm-fast-exit">⚡ Fast Exit</div>
+  <div class="pm-item" id="pm-comfort-exit">🛋️ Comfort Exit</div>
+  <div class="pm-divider"></div>
+  <div class="pm-item emergency" id="pm-emergency">🚨 Emergency</div>
+</div>
+
+<div class="toast" id="toast"><span class="toast-msg"></span></div>
+
+<script>
+const canvas = document.getElementById('map-canvas');
+const ctx = canvas.getContext('2d');
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const detectBtn = document.getElementById('detect-btn');
+const previewWrap = document.getElementById('preview-wrap');
+const previewImg = document.getElementById('preview-img');
+const previewBadge = document.getElementById('preview-badge');
+const emptyState = document.getElementById('empty-state');
+
+let uploadedFile = null;
+let mapReady = false;
+let imgAspect = 1;   // width / height of the uploaded image
+let mapBox = { x: 0, y: 0, w: 0, h: 0 }; // canvas coords of the map rectangle
+
+const crowd = [];     // detected people
+let heatGrid = [];
+const GRID = 36;
+let selectedPerson = null;
+
+// ═══ UPLOAD ═══
+dropZone.addEventListener('click', () => fileInput.click());
+document.getElementById('browse-trigger').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return toast('⚠️ Please select an image file.');
+  uploadedFile = file;
+  previewImg.src = URL.createObjectURL(file);
+  previewWrap.style.display = 'block';
+  previewBadge.textContent = `${(file.size / 1024).toFixed(0)} KB`;
+  detectBtn.disabled = false;
+  toast('✅ Image loaded — click Analyse to generate the map.');
+}
+
+// ═══ DETECT ═══
+detectBtn.addEventListener('click', async () => {
+  if (!uploadedFile) return;
+  detectBtn.disabled = true;
+  detectBtn.classList.add('loading');
+  document.getElementById('stat-status').textContent = 'Scanning…';
+  const fd = new FormData();
+  fd.append('image', uploadedFile);
+  try {
+    const res = await fetch('/api/detect', { method: 'POST', body: fd });
+    if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.error || `Server ${res.status}`); }
+    const data = await res.json();
+    buildMap(data);
+  } catch (err) {
+    toast('❌ Detection failed: ' + err.message);
+    document.getElementById('stat-status').textContent = 'Error';
+  } finally {
+    detectBtn.disabled = false;
+    detectBtn.classList.remove('loading');
+  }
+});
+
+// ═══ BUILD MAP ═══
+function buildMap(data) {
+  mapReady = true;
+  emptyState.style.display = 'none';
+  imgAspect = data.image_width / data.image_height;
+  fitCanvas();
+
+  // Populate crowd
+  crowd.length = 0;
+  data.detections.forEach((d, i) => {
+    crowd.push({
+      id: `P${i + 1}`,
+      // normalised coords (0-1) within the image
+      nx: d.cx,
+      ny: d.cy,
+      conf: d.conf,
+      size: 3,
+      // animation
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.015 + Math.random() * 0.03,
+      bounce: 0.3 + Math.random() * 0.5,
+    });
+  });
+
+  // Stats
+  document.getElementById('stat-count').textContent = data.count;
+  const avgC = crowd.reduce((s, p) => s + p.conf, 0) / (crowd.length || 1);
+  document.getElementById('stat-density').textContent = (avgC * 100).toFixed(0) + '%';
+  updateHeatmap();
+  let risk = 0;
+  heatGrid.forEach(row => row.forEach(c => { if (c.count > 12) risk++; }));
+  document.getElementById('stat-risk').textContent = risk;
+  document.getElementById('stat-status').textContent = 'Live';
+  toast(`✅ Detected ${data.count} people — map is live!`);
+}
+
+// ═══ FIT CANVAS — size the map box to match image aspect ratio ═══
+function fitCanvas() {
+  const area = document.getElementById('map-area');
+  const aw = area.clientWidth;
+  const ah = area.clientHeight;
+  canvas.width = aw;
+  canvas.height = ah;
+
+  // Fit image-aspect-ratio box inside the canvas with padding
+  const padX = 100;   // extra horizontal padding for side venue elements
+  const padY = 40;
+  const maxW = aw - padX * 2;
+  const maxH = ah - padY * 2;
+  let bw, bh;
+  if (maxW / maxH > imgAspect) {
+    bh = maxH; bw = bh * imgAspect;
+  } else {
+    bw = maxW; bh = bw / imgAspect;
+  }
+  mapBox = { x: (aw - bw) / 2, y: (ah - bh) / 2, w: bw, h: bh };
+}
+window.addEventListener('resize', () => { if (mapReady) { fitCanvas(); } });
+window.addEventListener('orientationchange', () => { if (mapReady) { fitCanvas(); } });
+
+// Initial canvas sizing
+(function initCanvas() {
+  const area = document.getElementById('map-area');
+  canvas.width = area.clientWidth;
+  canvas.height = area.clientHeight;
+})();
+
+// ═══ HEATMAP ═══
+function updateHeatmap() {
+  const cols = Math.ceil(mapBox.w / GRID);
+  const rows = Math.ceil(mapBox.h / GRID);
+  heatGrid = [];
+  for (let r = 0; r < rows; r++) {
+    heatGrid[r] = [];
+    for (let c = 0; c < cols; c++) {
+      heatGrid[r][c] = { count: 0, x: mapBox.x + c * GRID, y: mapBox.y + r * GRID, size: GRID };
+    }
+  }
+  crowd.forEach(p => {
+    const px = mapBox.x + p.nx * mapBox.w;
+    const py = mapBox.y + p.ny * mapBox.h;
+    const gc = Math.floor((px - mapBox.x) / GRID);
+    const gr = Math.floor((py - mapBox.y) / GRID);
+    if (gr >= 0 && gr < rows && gc >= 0 && gc < cols) heatGrid[gr][gc].count++;
+  });
+}
+
+function drawHeatmap() {
+  const max = 16;
+  heatGrid.forEach(row => row.forEach(cell => {
+    if (cell.count <= 0) return;
+    const t = Math.min(1, cell.count / max);
+    let r, g, b, glow;
+    if (t > 0.7) { r=255; g=51; b=51; glow='rgba(255,51,51,0.4)'; }
+    else if (t > 0.4) { r=255; g=204; b=0; glow='rgba(255,204,0,0.3)'; }
+    else { r=51; g=153; b=255; glow='rgba(51,153,255,0.2)'; }
+    ctx.strokeStyle = glow; ctx.lineWidth = 1.2; ctx.shadowColor = glow; ctx.shadowBlur = 8;
+    ctx.strokeRect(cell.x + 1, cell.y + 1, cell.size - 2, cell.size - 2);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(${r},${g},${b},${0.07 * t})`;
+    ctx.fillRect(cell.x, cell.y, cell.size, cell.size);
+  }));
+}
+
+// ═══ VENUE ELEMENTS ═══
+function getVenueElements() {
+  // All positions relative to mapBox
+  const ew = Math.max(54, mapBox.w * 0.07);  // element width
+  const eh = Math.max(32, mapBox.h * 0.06);  // element height
+  const gap = 8;
+
+  return {
+    entries: [
+      // Top-left corner
+      { x: mapBox.x - ew - gap, y: mapBox.y, w: ew, h: eh, label: 'ENTRY 1' },
+      // Bottom-left corner
+      { x: mapBox.x - ew - gap, y: mapBox.y + mapBox.h - eh, w: ew, h: eh, label: 'ENTRY 2' },
+    ],
+    exits: [
+      // Top-right corner
+      { x: mapBox.x + mapBox.w + gap, y: mapBox.y, w: ew, h: eh, label: 'EXIT 1' },
+      // Bottom-right corner
+      { x: mapBox.x + mapBox.w + gap, y: mapBox.y + mapBox.h - eh, w: ew, h: eh, label: 'EXIT 2' },
+    ],
+    stalls: [
+      // Left side — vertically centered
+      { x: mapBox.x - ew - gap, y: mapBox.y + mapBox.h * 0.5 - eh / 2, w: ew, h: eh, label: 'STALL' },
+      // Right side — vertically centered
+      { x: mapBox.x + mapBox.w + gap, y: mapBox.y + mapBox.h * 0.5 - eh / 2, w: ew, h: eh, label: 'STALL' },
+    ],
+    restrooms: [
+      // Left side — between entry and stall
+      { x: mapBox.x - ew - gap, y: mapBox.y + mapBox.h * 0.28 - eh / 2, w: ew, h: eh, label: 'RESTROOM' },
+      // Right side — between exit and stall
+      { x: mapBox.x + mapBox.w + gap, y: mapBox.y + mapBox.h * 0.28 - eh / 2, w: ew, h: eh, label: 'RESTROOM' },
+    ],
+  };
+}
+
+function drawVenueElements() {
+  const v = getVenueElements();
+  const t = Date.now() / 1000;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+  // ── Entries (green) ──
+  v.entries.forEach(e => {
+    const r = 4;
+    ctx.fillStyle = 'rgba(68,255,68,0.85)';
+    ctx.shadowColor = '#44ff44'; ctx.shadowBlur = 12;
+    roundRect(ctx, e.x, e.y, e.w, e.h, r, true, false);
+    ctx.shadowBlur = 0;
+    // Chevron arrows
+    ctx.fillStyle = '#000';
+    ctx.font = `bold ${Math.max(9, e.h * 0.32)}px ${getComputedStyle(document.documentElement).getPropertyValue('--font')}`;
+    ctx.fillText('▶ ' + e.label, e.x + e.w / 2, e.y + e.h / 2);
+  });
+
+  // ── Exits (orange / amber) ──
+  v.exits.forEach(e => {
+    const r = 4;
+    ctx.fillStyle = 'rgba(255,170,0,0.85)';
+    ctx.shadowColor = '#ffaa00'; ctx.shadowBlur = 12;
+    roundRect(ctx, e.x, e.y, e.w, e.h, r, true, false);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#000';
+    ctx.font = `bold ${Math.max(9, e.h * 0.32)}px ${getComputedStyle(document.documentElement).getPropertyValue('--font')}`;
+    ctx.fillText(e.label + ' ▶', e.x + e.w / 2, e.y + e.h / 2);
+  });
+
+  // ── Stalls (purple / magenta) ──
+  v.stalls.forEach(s => {
+    const r = 4;
+    const pulse = 0.75 + 0.25 * Math.sin(t * 1.5);
+    ctx.fillStyle = `rgba(168,85,247,${pulse})`;
+    ctx.shadowColor = '#a855f7'; ctx.shadowBlur = 10;
+    roundRect(ctx, s.x, s.y, s.w, s.h, r, true, false);
+    ctx.shadowBlur = 0;
+    // label
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.max(9, s.h * 0.32)}px ${getComputedStyle(document.documentElement).getPropertyValue('--font')}`;
+    ctx.fillText('🏪 ' + s.label, s.x + s.w / 2, s.y + s.h / 2);
+  });
+
+  // ── Restrooms (cyan) ──
+  v.restrooms.forEach(r => {
+    const rad = 4;
+    ctx.fillStyle = 'rgba(0,220,255,0.82)';
+    ctx.shadowColor = '#00dcff'; ctx.shadowBlur = 12;
+    roundRect(ctx, r.x, r.y, r.w, r.h, rad, true, false);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#000';
+    ctx.font = `bold ${Math.max(9, r.h * 0.30)}px ${getComputedStyle(document.documentElement).getPropertyValue('--font')}`;
+    ctx.fillText('🚻 ' + r.label, r.x + r.w / 2, r.y + r.h / 2);
+  });
+}
+
+// Utility: rounded rectangle
+function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (stroke) ctx.stroke();
+}
+
+// ═══ DRAW ═══
+function drawMapBox() {
+  // Border
+  ctx.strokeStyle = 'rgba(0,180,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = 'rgba(0,180,255,0.35)';
+  ctx.shadowBlur = 14;
+  ctx.strokeRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+  ctx.shadowBlur = 0;
+  // Subtle fill
+  ctx.fillStyle = 'rgba(10,14,28,0.5)';
+  ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+}
+
+function drawCrowd() {
+  const t = Date.now() / 1000;
+  crowd.forEach(p => {
+    // Subtle idle movement
+    const ox = Math.sin(t * p.speed + p.phase) * 2 * p.bounce;
+    const oy = Math.cos(t * p.speed * 0.7 + p.phase) * 1.5 * p.bounce;
+    const px = mapBox.x + p.nx * mapBox.w + ox;
+    const py = mapBox.y + p.ny * mapBox.h + oy;
+    // store screen pos for click detection
+    p._sx = px; p._sy = py;
+
+    // Selected highlight
+    if (selectedPerson && selectedPerson.id === p.id) {
+      ctx.beginPath(); ctx.arc(px, py, p.size + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,0,.65)'; ctx.lineWidth = 1.5;
+      ctx.shadowColor = 'rgba(255,255,0,.6)'; ctx.shadowBlur = 10;
+      ctx.stroke(); ctx.shadowBlur = 0;
+    }
+
+    // White dot
+    ctx.beginPath(); ctx.arc(px, py, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.shadowColor = '#fff'; ctx.shadowBlur = 3;
+    ctx.fill(); ctx.shadowBlur = 0;
+  });
+}
+
+// ═══ PATHFINDING (Dijkstra) ═══
+const PATH_GRID = 18;
+let allPaths = [];   // Array of { points: [{x,y}...], color: 'fast'|'comfort', personId: string }
+const personMenu = document.getElementById('person-menu');
+let trackedPerson = null;
+
+// Build a density grid over mapBox for pathfinding
+function buildDensityGrid() {
+  const cols = Math.ceil(mapBox.w / PATH_GRID);
+  const rows = Math.ceil(mapBox.h / PATH_GRID);
+  const grid = Array.from({length: rows}, () => Array(cols).fill(0));
+  crowd.forEach(p => {
+    const px = p.nx * mapBox.w;
+    const py = p.ny * mapBox.h;
+    const gc = Math.floor(px / PATH_GRID);
+    const gr = Math.floor(py / PATH_GRID);
+    if (gr >= 0 && gr < rows && gc >= 0 && gc < cols) grid[gr][gc]++;
+  });
+  return { grid, cols, rows };
+}
+
+// Get nearest exit (like reference)
+function getNearestExit(person) {
+  const v = getVenueElements();
+  const allExits = [...v.exits, ...v.entries]; // all possible exit points
+  const sx = mapBox.x + person.nx * mapBox.w;
+  const sy = mapBox.y + person.ny * mapBox.h;
+  let best = null, bestD = Infinity;
+  allExits.forEach(el => {
+    const cx = el.x + el.w / 2;
+    const cy = el.y + el.h / 2;
+    const d = Math.hypot(sx - cx, sy - cy);
+    if (d < bestD) { bestD = d; best = { x: cx, y: cy }; }
+  });
+  return best;
+}
+
+// Dijkstra
+function dijkstra(person, targetCanvas, useComfort) {
+  const { grid, cols, rows } = buildDensityGrid();
+
+  const sx = person.nx * mapBox.w;
+  const sy = person.ny * mapBox.h;
+  const startC = Math.min(cols - 1, Math.max(0, Math.floor(sx / PATH_GRID)));
+  const startR = Math.min(rows - 1, Math.max(0, Math.floor(sy / PATH_GRID)));
+
+  const tx = targetCanvas.x - mapBox.x;
+  const ty = targetCanvas.y - mapBox.y;
+  const endC = Math.min(cols - 1, Math.max(0, Math.floor(tx / PATH_GRID)));
+  const endR = Math.min(rows - 1, Math.max(0, Math.floor(ty / PATH_GRID)));
+
+  const dist = Array.from({length: rows}, () => Array(cols).fill(Infinity));
+  const prev = Array.from({length: rows}, () => Array(cols).fill(null));
+  dist[startR][startC] = 0;
+
+  const visited = new Set();
+  const queue = [{r: startR, c: startC, d: 0}];
+
+  const dirs = [
+    {dr:0,dc:1,cost:1},{dr:0,dc:-1,cost:1},{dr:1,dc:0,cost:1},{dr:-1,dc:0,cost:1},
+    {dr:1,dc:1,cost:1.41},{dr:1,dc:-1,cost:1.41},{dr:-1,dc:1,cost:1.41},{dr:-1,dc:-1,cost:1.41}
+  ];
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.d - b.d);
+    const cur = queue.shift();
+    const key = `${cur.r},${cur.c}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    if (cur.r === endR && cur.c === endC) break;
+
+    for (const {dr, dc, cost} of dirs) {
+      const nr = cur.r + dr;
+      const nc = cur.c + dc;
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+
+      let edgeCost = cost;
+      if (useComfort) {
+        const density = grid[nr][nc];
+        if (density > 12) edgeCost += 80;
+        else if (density > 6) edgeCost += 20;
+        else if (density > 2) edgeCost += 5;
+      }
+
+      const nd = dist[cur.r][cur.c] + edgeCost;
+      if (nd < dist[nr][nc]) {
+        dist[nr][nc] = nd;
+        prev[nr][nc] = {r: cur.r, c: cur.c};
+        queue.push({r: nr, c: nc, d: nd});
+      }
+    }
+  }
+
+  // Reconstruct
+  const path = [];
+  let cr = endR, cc = endC;
+  while (prev[cr][cc] !== null) {
+    path.push({
+      x: mapBox.x + cc * PATH_GRID + PATH_GRID / 2,
+      y: mapBox.y + cr * PATH_GRID + PATH_GRID / 2
+    });
+    const p = prev[cr][cc];
+    cr = p.r; cc = p.c;
+  }
+  path.push({ x: mapBox.x + sx, y: mapBox.y + sy });
+  path.reverse();
+  path.push({ x: targetCanvas.x, y: targetCanvas.y });
+  return path;
+}
+
+// Draw ALL persisted paths
+function drawAllPaths() {
+  if (allPaths.length === 0) return;
+  const t = Date.now() / 1000;
+
+  allPaths.forEach((pathObj, idx) => {
+    const pts = pathObj.points;
+    const isFast = pathObj.color === 'fast';
+    if (pts.length < 2) return;
+
+    ctx.save();
+
+    if (isFast) {
+      // ── FAST: solid straight red line (like reference) ──
+      // Thick glow layer
+      ctx.strokeStyle = 'rgba(255,50,0,0.3)';
+      ctx.lineWidth = 8;
+      ctx.shadowColor = 'rgba(255,0,0,0.5)';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Main solid red line
+      ctx.strokeStyle = 'rgba(255,60,20,0.9)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);  // SOLID, no dashes
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      ctx.stroke();
+    } else {
+      // ── COMFORT: dashed green path (like reference) ──
+      // Glow layer
+      ctx.strokeStyle = 'rgba(50,255,120,0.3)';
+      ctx.lineWidth = 7;
+      ctx.shadowColor = 'rgba(34,197,94,0.4)';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Animated dashed line
+      ctx.strokeStyle = 'rgba(50,255,140,0.85)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 6]);
+      ctx.lineDashOffset = -t * 40;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+
+    // Person marker (start)
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = '#fff'; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Person ID label at start
+    ctx.fillStyle = isFast ? '#ff4422' : '#44ffaa';
+    ctx.font = 'bold 10px ' + getComputedStyle(document.documentElement).getPropertyValue('--font');
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(pathObj.personId, pts[0].x, pts[0].y - 8);
+
+    // Target marker (end)
+    const end = pts[pts.length - 1];
+    ctx.fillStyle = isFast ? '#ff3311' : '#22ff88';
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(end.x, end.y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Pulsing ring on target
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4 + idx);
+    ctx.strokeStyle = isFast
+      ? `rgba(255,50,20,${pulse * 0.6})`
+      : `rgba(50,255,120,${pulse * 0.6})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(end.x, end.y, 9 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.restore();
+  });
+}
+
+// ═══ PERSON MENU — flat style like reference ═══
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  for (let i = crowd.length - 1; i >= 0; i--) {
+    const p = crowd[i];
+    if (p._sx === undefined) continue;
+    if (Math.hypot(mx - p._sx, my - p._sy) <= p.size + 5) {
+      showPersonMenu(p, e.clientX, e.clientY);
+      return;
+    }
+  }
+  hidePersonMenu();
+});
+
+function showPersonMenu(person, x, y) {
+  selectedPerson = person;
+  document.getElementById('pm-id').textContent = person.id;
+  const relY = person.ny;
+  const zone = relY < 0.33 ? 'Top Zone' : relY < 0.66 ? 'Middle Zone' : 'Bottom Zone';
+  document.getElementById('pm-zone').textContent = zone;
+  document.getElementById('pm-conf').textContent = (person.conf * 100).toFixed(1) + '%';
+
+  // Position menu
+  let menuX = x + 10;
+  let menuY = y - personMenu.offsetHeight / 2;
+  if (menuX + 230 > window.innerWidth) menuX = x - 230;
+  if (menuY < 10) menuY = 10;
+  if (menuY + 350 > window.innerHeight) menuY = window.innerHeight - 360;
+
+  personMenu.style.left = menuX + 'px';
+  personMenu.style.top = menuY + 'px';
+  personMenu.style.display = 'block';
+}
+
+function hidePersonMenu() {
+  personMenu.style.display = 'none';
+  selectedPerson = null;
+}
+
+// Close button
+document.getElementById('pm-close').addEventListener('click', hidePersonMenu);
+
+// Hide when clicking outside
+document.addEventListener('click', e => {
+  if (!personMenu.contains(e.target) && e.target !== canvas) hidePersonMenu();
+});
+
+// ── Track Movement ──
+document.getElementById('pm-track').addEventListener('click', () => {
+  if (selectedPerson) {
+    trackedPerson = selectedPerson;
+    toast(`📍 Tracking ${selectedPerson.id}`);
+    hidePersonMenu();
+  }
+});
+
+// ── Show Nearby ──
+document.getElementById('pm-nearby').addEventListener('click', () => {
+  if (selectedPerson) {
+    const relY = selectedPerson.ny;
+    const zone = relY < 0.33 ? 'Top Zone' : relY < 0.66 ? 'Middle Zone' : 'Bottom Zone';
+    toast(`👥 Showing people near ${selectedPerson.id} in ${zone}`);
+    hidePersonMenu();
+  }
+});
+
+// ── View Details ──
+document.getElementById('pm-details').addEventListener('click', () => {
+  if (selectedPerson) {
+    const relY = selectedPerson.ny;
+    const zone = relY < 0.33 ? 'Top Zone' : relY < 0.66 ? 'Middle Zone' : 'Bottom Zone';
+    toast(`📝 ${selectedPerson.id} — Conf: ${(selectedPerson.conf*100).toFixed(1)}% — ${zone}`);
+    hidePersonMenu();
+  }
+});
+
+// ── Fast Exit (straight line to nearest exit, like reference) ──
+document.getElementById('pm-fast-exit').addEventListener('click', () => {
+  if (!selectedPerson) return;
+  const target = getNearestExit(selectedPerson);
+  if (!target) { toast('⚠️ No exit found.'); return; }
+  // Straight line: just person → exit (2 points, no pathfinding)
+  const startX = mapBox.x + selectedPerson.nx * mapBox.w;
+  const startY = mapBox.y + selectedPerson.ny * mapBox.h;
+  const straightPath = [{ x: startX, y: startY }, { x: target.x, y: target.y }];
+  allPaths.push({ points: straightPath, color: 'fast', personId: selectedPerson.id });
+  toast(`⚡ Fast exit path for ${selectedPerson.id}`);
+  hidePersonMenu();
+});
+
+// ── Comfort Exit (Dijkstra, avoids density) ──
+document.getElementById('pm-comfort-exit').addEventListener('click', () => {
+  if (!selectedPerson) return;
+  const target = getNearestExit(selectedPerson);
+  if (!target) { toast('⚠️ No exit found.'); return; }
+  const path = dijkstra(selectedPerson, target, true);
+  allPaths.push({ points: path, color: 'comfort', personId: selectedPerson.id });
+  toast(`🛋️ Comfort exit path for ${selectedPerson.id} — avoids congestion`);
+  hidePersonMenu();
+});
+
+// ── Emergency (dummy) ──
+document.getElementById('pm-emergency').addEventListener('click', () => {
+  toast('🚨 Emergency services alerted for ' + (selectedPerson ? selectedPerson.id : 'this person') + '!');
+  hidePersonMenu();
+});
+
+// ═══ ANIMATION LOOP ═══
+function animate() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (mapReady) {
+    drawMapBox();
+    drawVenueElements();
+    updateHeatmap();
+    drawHeatmap();
+    drawCrowd();
+    drawAllPaths();
+  }
+  requestAnimationFrame(animate);
+}
+animate();
+
+setInterval(() => {
+  const now = new Date();
+  document.getElementById('map-timestamp').textContent = 'LIVE  ' + now.toTimeString().split(' ')[0];
+}, 1000);
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.querySelector('.toast-msg').textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

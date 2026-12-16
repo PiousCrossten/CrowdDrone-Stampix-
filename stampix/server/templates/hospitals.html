@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stampix Hospitals Directory</title>
+    <style>
+        :root {
+            --primary-color: #e63946;
+            --secondary-color: #1d3557;
+            --accent-color: #457b9d;
+            --background-color: #f1faee;
+            --success-color: #2a9d8f;
+            --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background-color);
+            color: var(--secondary-color);
+            line-height: 1.6;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .container {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: var(--box-shadow);
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h1 {
+            color: var(--primary-color);
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        .hospital-icon {
+            font-size: 2.8rem;
+            vertical-align: middle;
+            margin: 0 10px;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        .search-container {
+            display: flex;
+            margin-bottom: 25px;
+            gap: 10px;
+        }
+        .search-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid var(--accent-color);
+            border-radius: 50px;
+            font-size: 1rem;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        .search-input:focus {
+            border-color: var(--primary-color);
+        }
+        .search-button {
+            padding: 12px 25px;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        .search-button:hover {
+            background-color: var(--secondary-color);
+        }
+        .filter-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+        .filter-tag {
+            padding: 8px 15px;
+            background-color: var(--background-color);
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .filter-tag:hover, .filter-tag.active {
+            background-color: var(--accent-color);
+            color: white;
+        }
+        .hospitals-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .hospitals-table th {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+        .hospitals-table th:first-child {
+            border-top-left-radius: 10px;
+        }
+        .hospitals-table th:last-child {
+            border-top-right-radius: 10px;
+        }
+        .hospitals-table td {
+            padding: 15px;
+            border-bottom: 1px solid #eaeaea;
+        }
+        .hospitals-table tr:last-child td {
+            border-bottom: none;
+        }
+        .hospitals-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .hospital-name {
+            font-weight: 600;
+            color: var(--secondary-color);
+        }
+        .specialties {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .specialty-tag {
+            background-color: var(--background-color);
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.85rem;
+        }
+        .beds-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .beds-count {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        .beds-high {
+            color: var(--success-color);
+        }
+        .beds-medium {
+            color: #f4a261;
+        }
+        .beds-low {
+            color: var(--primary-color);
+        }
+        .beds-bar {
+            flex: 1;
+            height: 8px;
+            background-color: #eaeaea;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .beds-fill {
+            height: 100%;
+            border-radius: 4px;
+        }
+        .beds-fill.high {
+            background-color: var(--success-color);
+        }
+        .beds-fill.medium {
+            background-color: #f4a261;
+        }
+        .beds-fill.low {
+            background-color: var(--primary-color);
+        }
+        .view-details-btn {
+            padding: 8px 15px;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+        .view-details-btn:hover {
+            background-color: var(--secondary-color);
+        }
+        .back-btn {
+            display: inline-block;
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            background-color: var(--accent-color);
+            color: white;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .back-btn:hover {
+            background-color: var(--secondary-color);
+        }
+        @media (max-width: 768px) {
+            body {
+                padding: 15px;
+            }
+            
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .hospitals-table {
+                font-size: 0.9rem;
+            }
+            
+            .hospitals-table th, .hospitals-table td {
+                padding: 10px;
+            }
+            
+            .specialties {
+                flex-direction: column;
+                gap: 3px;
+            }
+            
+            .beds-indicator {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+            
+            .beds-bar {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/" class="back-btn">← Back to Dashboard</a>
+        
+        <header>
+            <h1><span class="hospital-icon">🏥</span>  VIT Chennai Hospitals Directory <span class="hospital-icon">🩺</span></h1>
+            <p class="subtitle">Find hospitals with available beds and specialties near VIT Chennai</p>
+        </header>
+        
+        <div class="search-container">
+            <input type="text" class="search-input" placeholder="Search hospitals by name or specialty..." id="searchInput">
+            <button class="search-button" id="searchButton">Search</button>
+        </div>
+        
+        <div class="filter-container">
+            <div class="filter-tag active" data-filter="all">All Hospitals</div>
+            <div class="filter-tag" data-filter="heart">Heart Care</div>
+            <div class="filter-tag" data-filter="brain">Brain Injury</div>
+            <div class="filter-tag" data-filter="fracture">Fracture</div>
+            <div class="filter-tag" data-filter="maternity">Maternity</div>
+            <div class="filter-tag" data-filter="pediatric">Pediatric</div>
+        </div>
+        
+        <table class="hospitals-table">
+            <thead>
+                <tr>
+                    <th>Hospital Name</th>
+                    <th>Specialties</th>
+                    <th>Available Beds</th>
+                    <th>Distance</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="hospitalsTableBody">
+                <!-- Table rows will be generated by JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Hospital data for VIT Chennai area
+        const hospitals = [
+            {
+        name: "Chettinad Super Speciality Hospital",
+        specialties: ["Heart", "Brain Injury", "Fracture", "Maternity", "Pediatric"],
+        beds: 80,
+        maxBeds: 150,
+        distance: 2.5,
+        location: "Kelambakkam, near VIT Chennai"
+    },
+    {
+        name: "Tagore Medical College and Hospital",
+        specialties: ["Heart", "Fracture", "Brain Injury"],
+        beds: 65,
+        maxBeds: 120,
+        distance: 3.8,
+        location: "Vandalur–Kelambakkam Road, Rathinamangalam"
+    },
+    {
+        name: "Gleneagles Global Health City",
+        specialties: ["Heart", "Brain Injury", "Maternity", "Pediatric"],
+        beds: 90,
+        maxBeds: 200,
+        distance: 7.2,
+        location: "Perumbakkam, Chennai"
+    },
+    {
+        name: "Swaram Hospital",
+        specialties: ["Fracture", "Pediatric", "Maternity"],
+        beds: 35,
+        maxBeds: 70,
+        distance: 5.4,
+        location: "Kelambakkam, Chennai"
+    },
+    {
+        name: "Kumaran Hospital",
+        specialties: ["Heart", "Brain Injury", "Fracture"],
+        beds: 40,
+        maxBeds: 90,
+        distance: 8.1,
+        location: "Medavakkam, Chennai"
+    },
+    {
+        name: "Global Hospital – Sholinganallur",
+        specialties: ["Heart", "Brain Injury", "Fracture", "Pediatric"],
+        beds: 75,
+        maxBeds: 160,
+        distance: 9.5,
+        location: "Sholinganallur, Chennai"
+    },
+    {
+        name: "Life Care Hospital",
+        specialties: ["Maternity", "Fracture", "Pediatric"],
+        beds: 25,
+        maxBeds: 60,
+        distance: 6.8,
+        location: "Padur, OMR Road"
+    },
+    {
+        name: "Ragas Dental & Medical Hospital",
+        specialties: ["Fracture", "Pediatric"],
+        beds: 15,
+        maxBeds: 40,
+        distance: 5.2,
+        location: "Uthandi, Chennai"
+    },
+    {
+        name: "Sri Venkateswara Dental & General Hospital",
+        specialties: ["Fracture", "Maternity"],
+        beds: 20,
+        maxBeds: 50,
+        distance: 4.6,
+        location: "Navalur, Chennai"
+    },
+    {
+        name: "Apollo Cradle & Children's Hospital",
+        specialties: ["Maternity", "Pediatric"],
+        beds: 35,
+        maxBeds: 80,
+        distance: 8.7,
+        location: "Thoraipakkam, OMR Chennai"
+    }
+        ];
+
+        // Function to render hospitals table
+        function renderHospitals(hospitalsToRender) {
+            const tableBody = document.getElementById('hospitalsTableBody');
+            tableBody.innerHTML = '';
+            
+            hospitalsToRender.forEach(hospital => {
+                const row = document.createElement('tr');
+                
+                // Calculate bed status
+                const bedPercentage = (hospital.beds / hospital.maxBeds) * 100;
+                let bedStatus, bedClass;
+                
+                if (bedPercentage > 50) {
+                    bedStatus = 'High';
+                    bedClass = 'high';
+                } else if (bedPercentage > 20) {
+                    bedStatus = 'Medium';
+                    bedClass = 'medium';
+                } else {
+                    bedStatus = 'Low';
+                    bedClass = 'low';
+                }
+                
+                // Create specialty tags
+                const specialtyTags = hospital.specialties.map(specialty => 
+                    `<span class="specialty-tag">${specialty}</span>`
+                ).join('');
+                
+                // Create table row
+                row.innerHTML = `
+                    <td class="hospital-name">${hospital.name}</td>
+                    <td>
+                        <div class="specialties">
+                            ${specialtyTags}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="beds-indicator">
+                            <span class="beds-count beds-${bedClass}">${hospital.beds} beds</span>
+                            <div class="beds-bar">
+                                <div class="beds-fill ${bedClass}" style="width: ${bedPercentage}%"></div>
+                            </div>
+                            <span>(${bedStatus})</span>
+                        </div>
+                    </td>
+                    <td>
+                        <strong>${hospital.distance} km</strong><br>
+                        <small>${hospital.location}</small>
+                    </td>
+                    <td>
+                        <button class="view-details-btn" data-hospital="${hospital.name}">View Details</button>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // Add event listeners to view details buttons
+            document.querySelectorAll('.view-details-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const hospitalName = this.getAttribute('data-hospital');
+                    const hospital = hospitals.find(h => h.name === hospitalName);
+                    if (hospital) {
+                        alert(`Hospital: ${hospital.name}\nLocation: ${hospital.location}\nDistance: ${hospital.distance} km\nAvailable Beds: ${hospital.beds}/${hospital.maxBeds}\nSpecialties: ${hospital.specialties.join(', ')}`);
+                    }
+                });
+            });
+        }
+
+        // Initial render
+        renderHospitals(hospitals);
+
+        // Search functionality
+        document.getElementById('searchButton').addEventListener('click', function() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            
+            if (searchTerm === '') {
+                renderHospitals(hospitals);
+                return;
+            }
+            
+            const filteredHospitals = hospitals.filter(hospital => {
+                const nameMatch = hospital.name.toLowerCase().includes(searchTerm);
+                const specialtyMatch = hospital.specialties.some(specialty => 
+                    specialty.toLowerCase().includes(searchTerm)
+                );
+                const locationMatch = hospital.location.toLowerCase().includes(searchTerm);
+                return nameMatch || specialtyMatch || locationMatch;
+            });
+            
+            renderHospitals(filteredHospitals);
+        });
+
+        // Filter functionality
+        document.querySelectorAll('.filter-tag').forEach(tag => {
+            tag.addEventListener('click', function() {
+                // Update active filter
+                document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                
+                const filter = this.getAttribute('data-filter');
+                
+                if (filter === 'all') {
+                    renderHospitals(hospitals);
+                } else {
+                    const filteredHospitals = hospitals.filter(hospital => 
+                        hospital.specialties.some(specialty => 
+                            specialty.toLowerCase().includes(filter)
+                        )
+                    );
+                    renderHospitals(filteredHospitals);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
